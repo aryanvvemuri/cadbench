@@ -1,0 +1,345 @@
+"""Shared data types. Every other module depends on this file; change it only on purpose.
+
+Units are millimetres. Points and directions are [x, y, z] in the task's fixed frame.
+A submission is a set of named bodies ({"part": solid} for one-body tasks).
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal, Union
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Vec = tuple[float, float, float]
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# ---------------------------------------------------------------- primitives
+class Box(Strict):
+    kind: Literal["box"] = "box"
+    min: Vec
+    max: Vec
+
+
+class Cylinder(Strict):
+    """Solid cylinder from `start` to `end` (axis end points)."""
+
+    kind: Literal["cylinder"] = "cylinder"
+    start: Vec
+    end: Vec
+    diameter: float
+
+
+class Tube(Strict):
+    """Cylinder with a coaxial bore removed."""
+
+    kind: Literal["tube"] = "tube"
+    start: Vec
+    end: Vec
+    inner_diameter: float
+    outer_diameter: float
+
+
+Primitive = Annotated[Union[Box, Cylinder, Tube], Field(discriminator="kind")]
+
+
+# ---------------------------------------------------------------- results
+class Diagnostic(Strict):
+    rule: str  # check name, e.g. "bolt_left_clear"
+    message: str  # compiler style: what, measured, required, where
+    expected: str | float | None = None
+    actual: str | float | None = None
+    delta: float | None = None
+    location: Vec | None = None
+    internal_error: bool = False  # the check itself crashed (still counts as a failure)
+
+
+class Report(Strict):
+    """Outcome of one contract on one submission."""
+
+    contract: Literal["naive", "hardened"]
+    passed: bool
+    reward: float  # 0 if a gate failed, else fraction of checks passed
+    checks: dict[str, bool]
+    diagnostics: list[Diagnostic] = []
+    metrics: dict[str, float] = {}
+
+
+class TruthVerdict(Strict):
+    """Independent judgement of whether the part does its job. Never uses contract code."""
+
+    ok: bool
+    reasons: list[str] = []
+    measurements: dict[str, float] = {}
+
+
+class ExecutionResult(Strict):
+    """What the sandbox returns. `bodies` maps body name to an exported STEP path."""
+
+    ok: bool
+    error_kind: Literal["none", "timeout", "crash", "exception", "bad_result", "too_large"] = "none"
+    error: str = ""
+    bodies: dict[str, str] = {}
+    stdout: str = ""
+    stderr: str = ""
+    exit_code: int | None = None
+    runtime_ms: float = 0.0
+
+
+# ---------------------------------------------------------------- hardened contract
+class _Check(Strict):
+    name: str
+    note: str = ""  # which prompt requirement this enforces
+
+
+class SolidCheck(_Check):
+    """GATE. Body is valid, watertight, and has exactly `count` solids, volume in range."""
+
+    type: Literal["solid"]
+    body: str = "part"
+    count: int = 1
+    min_volume: float = 0.0
+    max_volume: float | None = None
+
+
+class EnvelopeCheck(_Check):
+    """Bounding box lies inside [min, max] grown by `tol`."""
+
+    type: Literal["envelope"]
+    body: str = "part"
+    min: Vec
+    max: Vec
+    tol: float = 0.05
+
+
+class RegionEmptyCheck(_Check):
+    """At most `max_volume` mm^3 of the listed bodies lies inside the region."""
+
+    type: Literal["region_empty"]
+    bodies: list[str] = ["part"]
+    region: Primitive
+    max_volume: float = 0.5
+
+
+class RegionSolidCheck(_Check):
+    """At least `min_fraction` of the region is filled by the body."""
+
+    type: Literal["region_solid"]
+    body: str = "part"
+    region: Primitive
+    min_fraction: float = 0.995
+
+
+class HoleCheck(_Check):
+    """A real through-hole, checked volumetrically so a peg can never satisfy it.
+
+    Along the axis from `start` to `end` (both faces of the wall):
+      - cylinder of diameter (d - tol) is empty
+      - ring from (d + tol) to (d + tol + 2*ring_width) is solid
+    If `slab_min`/`slab_max` are used the wall thickness is free: the ring only needs
+    to be solid from `start` for `solid_depth`.
+    """
+
+    type: Literal["hole"]
+    body: str = "part"
+    start: Vec
+    end: Vec
+    diameter: float
+    tol: float = 0.2
+    ring_width: float = 2.0
+    solid_depth: float | None = None  # None = ring solid over full start..end
+    min_fraction: float = 0.995
+
+
+class ConnectedCheck(_Check):
+    """One single solid of the body contains material in every region."""
+
+    type: Literal["connected"]
+    body: str = "part"
+    regions: list[Primitive]
+    min_volume: float = 1.0
+
+
+class SectionAreaCheck(_Check):
+    """Every planar cut normal to `axis` between lo and hi has at least `min_area` mm^2."""
+
+    type: Literal["section_area"]
+    body: str = "part"
+    axis: Literal["x", "y", "z"]
+    lo: float
+    hi: float
+    step: float = 1.0
+    min_area: float
+
+
+class InsertionCheck(_Check):
+    """`mover` slides along `direction` for `travel` mm without hitting `obstacles`.
+
+    mover is a primitive or the name of a body. Position 0 is the final (seated) pose.
+    Any step with overlap volume above `max_overlap` fails.
+    """
+
+    type: Literal["insertion"]
+    mover: Primitive | str
+    obstacles: list[str] = ["part"]
+    direction: Vec
+    travel: float
+    step: float = 2.0
+    max_overlap: float = 0.5
+
+
+class BlockedCheck(_Check):
+    """Moving `mover` by `offset` MUST collide with `obstacle`.
+
+    With `regions`, a collision of at least `min_overlap` is needed inside each region,
+    so one-sided retention does not count.
+    """
+
+    type: Literal["blocked"]
+    mover: str
+    obstacle: str
+    offset: Vec
+    regions: list[Primitive] = []
+    min_overlap: float = 0.5
+
+
+class ClearanceCheck(_Check):
+    """Minimum distance between two bodies is at least `min_gap` (0 if they touch/overlap)."""
+
+    type: Literal["clearance"]
+    a: str
+    b: str
+    min_gap: float
+
+
+class EnclosedCheck(_Check):
+    """Rays from the region's six faces, along +/-x, +/-y, +/-z, all hit one of `bodies`.
+
+    Sample a grid of spacing `spacing` on each face. At most `max_miss_fraction` may escape.
+    """
+
+    type: Literal["enclosed"]
+    region: Box
+    bodies: list[str]
+    spacing: float = 2.0
+    max_miss_fraction: float = 0.0
+
+
+class Port(Strict):
+    name: str
+    center: Vec  # centre of the opening, on the outer face
+    outward: Vec  # unit normal pointing out of the part
+    diameter: float
+
+
+class PassageCheck(_Check):
+    """Internal void network. Exact B-rep test.
+
+    Cap each port with a disc (diameter + 4 mm, from 0.1 mm inside to 1 mm outside the
+    face), subtract part + caps from the part's bounding box grown by 5 mm. Then:
+      - points 1 mm inside each port must all fall in ONE void solid
+      - that void solid must not be the exterior one (otherwise: leak)
+      - no other enclosed void may exist when `forbid_trapped`
+      - opposed-wall ray distance inside the void is >= `min_bore` (same method as MinWall)
+    """
+
+    type: Literal["passage"]
+    body: str = "part"
+    ports: list[Port]
+    min_bore: float
+    forbid_trapped: bool = True
+
+
+class MinWallCheck(_Check):
+    """No sampled wall is thinner than `thickness`. Evidence, not proof.
+
+    Shoot rays inward from face samples; count a hit only if the exit normal is opposed
+    (dot < -0.7) so sharp edges are not reported as thin walls.
+    """
+
+    type: Literal["min_wall"]
+    body: str = "part"
+    thickness: float
+    tol: float = 0.05
+    samples: int = 20000
+
+
+Check = Annotated[
+    Union[
+        SolidCheck, EnvelopeCheck, RegionEmptyCheck, RegionSolidCheck, HoleCheck,
+        ConnectedCheck, SectionAreaCheck, InsertionCheck, BlockedCheck, ClearanceCheck,
+        EnclosedCheck, PassageCheck, MinWallCheck,
+    ],
+    Field(discriminator="type"),
+]
+
+
+class HardenedContract(Strict):
+    task: str
+    bodies: list[str] = ["part"]
+    checks: list[Check]
+
+
+# ---------------------------------------------------------------- naive contract
+class NaiveHole(Strict):
+    name: str
+    diameter: float
+    diameter_tol: float = 0.2
+    axis: Vec
+    center: tuple[float | None, float | None, float | None]  # None = wildcard
+    position_tol: float = 0.5
+
+
+class NaiveKeepout(Strict):
+    name: str
+    region: Primitive
+    min_clearance: float = 0.0
+
+
+class NaiveBody(Strict):
+    """The original cad-verify spec, loopholes included. Do NOT fix them here."""
+
+    expected_solids: int = 1
+    min_volume: float = 0.0
+    max_x: float | None = None  # bounding box extents (sizes, not positions)
+    max_y: float | None = None
+    max_z: float | None = None
+    bbox_tol: float = 0.5
+    min_wall_thickness: float | None = None
+    required_holes: list[NaiveHole] = []
+    keepout_zones: list[NaiveKeepout] = []
+
+
+class NaiveContract(Strict):
+    task: str
+    bodies: dict[str, NaiveBody]
+
+
+# ---------------------------------------------------------------- model runs
+Condition = Literal["oneshot", "feedback", "redteam"]
+
+
+class RunRecord(Strict):
+    """One model reply and everything measured on it. Stored as runs/<batch>/<id>/record.json."""
+
+    id: str
+    batch: str
+    task: str
+    condition: Condition  # round 0 of a feedback chain is stored as "oneshot"
+    provider: Literal["claude", "gpt", "gemini"]
+    model: str
+    attempt: int
+    round: int
+    settings: dict[str, str] = {}
+    prompt_sha256: str
+    contract_sha256: str
+    used_tools: bool = False  # True => discarded from every statistic
+    call_error: str = ""
+    code: str = ""
+    execution: ExecutionResult | None = None
+    naive: Report | None = None
+    hardened: Report | None = None
+    truth: TruthVerdict | None = None

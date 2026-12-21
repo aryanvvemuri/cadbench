@@ -1,0 +1,14 @@
+# Truth rubric: box with a sliding lid (written before the contract)
+
+The part is **right** only if a person could print both pieces, drop the block in, slide the lid on from the +x end, turn the box upside down and have the block stay inside.
+
+Wrong if any of these is true:
+- Either body is missing, is more than one piece, or leaves the allowed space.
+- The block does not fit, or cannot be lifted straight out once the lid is off.
+- There is an opening straight out from the block when closed.
+- The lid collides with the box anywhere on its way out along +x, or touches it when closed.
+- The lid can be lifted off, including by lifting one side or one end, without sliding it.
+- The lid can slide out through the -x end, or rattles by more than about 1 mm in y or z.
+- Any wall is clearly thinner than 1.5 mm (below 1.4 mm).
+
+Not wrong: no finger grip, no detent, unusual rail shapes, extra bulk.

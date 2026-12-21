@@ -1,0 +1,15 @@
+# Box with a sliding lid
+
+Design a two-piece box: an open-topped box and a lid that slides on along the X axis. Model both pieces in the **closed** position.
+
+**Frame.** The box stands on z = 0, centred on x = 0, y = 0. The lid opens by sliding towards +x.
+
+**Requirements**
+1. Two bodies, `box` and `lid`, each one solid piece. Together, closed, they stay inside x from -40 to 40, y from -25 to 25, z from 0 to 30.
+2. The box holds a block that fills x from -32 to 32, y from -18 to 18, z from 3 to 20. That space is empty in both bodies when closed.
+3. With the lid removed, the block lifts straight up out of the box without touching it.
+4. When closed, the block is fully enclosed: looking outwards from any point on the block's faces, straight along x, y or z, you always see the box or the lid.
+5. The lid slides from closed to fully removed in a straight line towards +x (90 mm of travel) without touching the box.
+6. Closed, there is a gap of at least 0.1 mm between lid and box everywhere.
+7. Closed, the lid is captured and not loose: moving it 1 mm in any of the directions -x, +y, -y, +z or -z makes it hit the box. For +z it must be held down on both long sides (y > 0 and y < 0), and on each side both in the front half (x > 0) and in the back half (x < 0).
+8. No wall thinner than 1.5 mm in either piece.

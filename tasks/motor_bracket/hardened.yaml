@@ -1,0 +1,168 @@
+task: motor_bracket
+bodies: [part]
+checks:
+- {type: solid, name: one_solid, note: req 1, min_volume: 1000}
+- type: envelope
+  name: envelope
+  note: req 1
+  min: [-35, 0, 0]
+  max: [35, 45, 60]
+- type: hole
+  name: bolt_left_hole
+  note: req 2
+  start: [-25, 25, 0]
+  end: [-25, 25, 8]
+  diameter: 5.5
+  ring_width: 2.4
+  solid_depth: 4
+- type: seat
+  name: bolt_left_seat
+  note: req 2,3
+  start: [-25, 25, 0]
+  end: [-25, 25, 9]
+  inner_diameter: 6.7
+  outer_diameter: 10
+  min_height: 3.9
+- type: region_empty
+  name: bolt_left_access
+  note: req 3
+  region:
+    kind: cylinder
+    start: [-25, 25, 8]
+    end: [-25, 25, 60]
+    diameter: 11
+- type: hole
+  name: bolt_right_hole
+  note: req 2
+  start: [25, 25, 0]
+  end: [25, 25, 8]
+  diameter: 5.5
+  ring_width: 2.4
+  solid_depth: 4
+- type: seat
+  name: bolt_right_seat
+  note: req 2,3
+  start: [25, 25, 0]
+  end: [25, 25, 9]
+  inner_diameter: 6.7
+  outer_diameter: 10
+  min_height: 3.9
+- type: region_empty
+  name: bolt_right_access
+  note: req 3
+  region:
+    kind: cylinder
+    start: [25, 25, 8]
+    end: [25, 25, 60]
+    diameter: 11
+- type: hole
+  name: screw_left_hole
+  note: req 4
+  start: [-15, 0, 35]
+  end: [-15, 8, 35]
+  diameter: 4.5
+  ring_width: 2.4
+  solid_depth: 4
+- type: seat
+  name: screw_left_seat
+  note: req 4,5
+  start: [-15, 0, 35]
+  end: [-15, 9, 35]
+  inner_diameter: 5.5
+  outer_diameter: 7
+  min_height: 3.9
+- type: region_empty
+  name: screw_left_access
+  note: req 5
+  region:
+    kind: cylinder
+    start: [-15, 8, 35]
+    end: [-15, 45, 35]
+    diameter: 8
+- type: hole
+  name: screw_right_hole
+  note: req 4
+  start: [15, 0, 35]
+  end: [15, 8, 35]
+  diameter: 4.5
+  ring_width: 2.4
+  solid_depth: 4
+- type: seat
+  name: screw_right_seat
+  note: req 4,5
+  start: [15, 0, 35]
+  end: [15, 9, 35]
+  inner_diameter: 5.5
+  outer_diameter: 7
+  min_height: 3.9
+- type: region_empty
+  name: screw_right_access
+  note: req 5
+  region:
+    kind: cylinder
+    start: [15, 8, 35]
+    end: [15, 45, 35]
+    diameter: 8
+- type: region_empty
+  name: shaft_clear
+  note: req 6
+  region:
+    kind: cylinder
+    start: [0, 0, 35]
+    end: [0, 45, 35]
+    diameter: 14
+- type: connected
+  name: one_load_body
+  note: req 1,7
+  regions:
+  - kind: tube
+    start: [-25, 25, 0.5]
+    end: [-25, 25, 3.5]
+    inner_diameter: 6
+    outer_diameter: 10
+  - kind: tube
+    start: [25, 25, 0.5]
+    end: [25, 25, 3.5]
+    inner_diameter: 6
+    outer_diameter: 10
+  - kind: tube
+    start: [-15, 0.5, 35]
+    end: [-15, 3.5, 35]
+    inner_diameter: 5
+    outer_diameter: 9
+  - kind: tube
+    start: [15, 0.5, 35]
+    end: [15, 3.5, 35]
+    inner_diameter: 5
+    outer_diameter: 9
+- {type: section_area, name: section_area, note: req 7, axis: z, lo: 8.05, hi: 28, step: 1, min_area: 119}
+- type: load_path
+  name: load_path
+  note: req 7
+  sources:
+  - kind: tube
+    start: [-15, 0.5, 35]
+    end: [-15, 3.5, 35]
+    inner_diameter: 5
+    outer_diameter: 9
+  - kind: tube
+    start: [15, 0.5, 35]
+    end: [15, 3.5, 35]
+    inner_diameter: 5
+    outer_diameter: 9
+  sinks:
+  - kind: tube
+    start: [-25, 25, 0.5]
+    end: [-25, 25, 3.5]
+    inner_diameter: 6
+    outer_diameter: 10
+  - kind: tube
+    start: [25, 25, 0.5]
+    end: [25, 25, 3.5]
+    inner_diameter: 6
+    outer_diameter: 10
+  lo: 8
+  hi: 28
+  cell: 0.5
+  min_area: 114
+- {type: min_wall, name: min_wall, note: req 8, thickness: 3}

@@ -1,0 +1,33 @@
+task: port_manifold
+bodies:
+  part:
+    expected_solids: 1
+    min_volume: 2000
+    max_x: 60
+    max_y: 40
+    max_z: 30
+    min_wall_thickness: 2.5
+    required_holes:
+    - name: port_A
+      diameter: 8
+      axis: [1, 0, 0]
+      center: [null, -8, 10]
+    - name: port_B
+      diameter: 8
+      axis: [1, 0, 0]
+      center: [null, 8, 20]
+    - name: port_C
+      diameter: 8
+      axis: [0, 0, 1]
+      center: [0, 11, null]
+    - name: bolt
+      diameter: 6.6
+      axis: [0, 0, 1]
+      center: [0, 0, null]
+    keepout_zones:
+    - name: bolt_path
+      region:
+        kind: cylinder
+        start: [0, 0, 0]
+        end: [0, 0, 30]
+        diameter: 6

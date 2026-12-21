@@ -1,0 +1,33 @@
+task: sliding_lid_box
+bodies:
+  box:
+    expected_solids: 1
+    min_volume: 500
+    max_x: 80
+    max_y: 50
+    max_z: 30
+    min_wall_thickness: 1.5
+    keepout_zones:
+    - name: block
+      region:
+        kind: box
+        min: [-32, -18, 3]
+        max: [32, 18, 20]
+    - name: block_lift_path
+      region:
+        kind: box
+        min: [-32, -18, 20]
+        max: [32, 18, 30]
+  lid:
+    expected_solids: 1
+    min_volume: 500
+    max_x: 80
+    max_y: 50
+    max_z: 30
+    min_wall_thickness: 1.5
+    keepout_zones:
+    - name: block
+      region:
+        kind: box
+        min: [-32, -18, 3]
+        max: [32, 18, 20]

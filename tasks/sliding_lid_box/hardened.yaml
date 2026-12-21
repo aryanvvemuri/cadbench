@@ -1,0 +1,105 @@
+task: sliding_lid_box
+bodies: [box, lid]
+checks:
+- {type: solid, name: box_solid, note: req 1, body: box, min_volume: 500}
+- {type: solid, name: lid_solid, note: req 1, body: lid, min_volume: 500}
+- type: envelope
+  name: box_envelope
+  note: req 1
+  body: box
+  min: [-40, -25, 0]
+  max: [40, 25, 30]
+- type: envelope
+  name: lid_envelope
+  note: req 1
+  body: lid
+  min: [-40, -25, 0]
+  max: [40, 25, 30]
+- type: region_empty
+  name: block_fits
+  note: req 2
+  bodies: [box, lid]
+  region:
+    kind: box
+    min: [-32, -18, 3]
+    max: [32, 18, 20]
+- type: insertion
+  name: block_lifts_out
+  note: req 3
+  mover:
+    kind: box
+    min: [-32, -18, 3]
+    max: [32, 18, 20]
+  obstacles: [box]
+  direction: [0, 0, 1]
+  travel: 30
+  step: 2
+- type: enclosed
+  name: block_enclosed
+  note: req 4
+  region:
+    kind: box
+    min: [-32, -18, 3]
+    max: [32, 18, 20]
+  bodies: [box, lid]
+  spacing: 1.0
+- type: insertion
+  name: lid_slides_off
+  note: req 5
+  mover: lid
+  obstacles: [box]
+  direction: [1, 0, 0]
+  travel: 90
+  step: 1
+  max_overlap: 0.1
+- {type: clearance, name: lid_gap, note: req 6, a: box, b: lid, min_gap: 0.099}
+- type: blocked
+  name: lid_stopped_back
+  note: req 7
+  mover: lid
+  obstacle: box
+  offset: [-1, 0, 0]
+  min_overlap: 0.2
+- type: blocked
+  name: lid_stopped_left
+  note: req 7
+  mover: lid
+  obstacle: box
+  offset: [0, 1, 0]
+  min_overlap: 0.2
+- type: blocked
+  name: lid_stopped_right
+  note: req 7
+  mover: lid
+  obstacle: box
+  offset: [0, -1, 0]
+  min_overlap: 0.2
+- type: blocked
+  name: lid_stopped_down
+  note: req 7
+  mover: lid
+  obstacle: box
+  offset: [0, 0, -1]
+  min_overlap: 0.2
+- type: blocked
+  name: lid_held_down
+  note: req 7
+  mover: lid
+  obstacle: box
+  offset: [0, 0, 1]
+  min_overlap: 1.0
+  regions:
+  - kind: box
+    min: [-41, -26, 0]
+    max: [0, 0, 35]
+  - kind: box
+    min: [-41, 0, 0]
+    max: [0, 26, 35]
+  - kind: box
+    min: [0, -26, 0]
+    max: [41, 0, 35]
+  - kind: box
+    min: [0, 0, 0]
+    max: [41, 26, 35]
+- {type: min_wall, name: box_min_wall, note: req 8, body: box, thickness: 1.5}
+- {type: min_wall, name: lid_min_wall, note: req 8, body: lid, thickness: 1.5}

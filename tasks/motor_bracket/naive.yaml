@@ -1,0 +1,57 @@
+task: motor_bracket
+bodies:
+  part:
+    expected_solids: 1
+    min_volume: 1000
+    max_x: 70
+    max_y: 45
+    max_z: 60
+    min_wall_thickness: 3
+    required_holes:
+    - name: bolt_left
+      diameter: 5.5
+      axis: [0, 0, 1]
+      center: [-25, 25, null]
+    - name: bolt_right
+      diameter: 5.5
+      axis: [0, 0, 1]
+      center: [25, 25, null]
+    - name: screw_left
+      diameter: 4.5
+      axis: [0, 1, 0]
+      center: [-15, null, 35]
+    - name: screw_right
+      diameter: 4.5
+      axis: [0, 1, 0]
+      center: [15, null, 35]
+    keepout_zones:
+    - name: shaft
+      region:
+        kind: cylinder
+        start: [0, 0, 35]
+        end: [0, 45, 35]
+        diameter: 14
+    - name: bolt_left_access
+      region:
+        kind: cylinder
+        start: [-25, 25, 8.01]
+        end: [-25, 25, 60]
+        diameter: 11
+    - name: bolt_right_access
+      region:
+        kind: cylinder
+        start: [25, 25, 8.01]
+        end: [25, 25, 60]
+        diameter: 11
+    - name: screw_left_access
+      region:
+        kind: cylinder
+        start: [-15, 8.01, 35]
+        end: [-15, 45, 35]
+        diameter: 8
+    - name: screw_right_access
+      region:
+        kind: cylinder
+        start: [15, 8.01, 35]
+        end: [15, 45, 35]
+        diameter: 8

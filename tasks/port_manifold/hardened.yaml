@@ -1,0 +1,95 @@
+task: port_manifold
+bodies: [part]
+checks:
+- {type: solid, name: one_solid, note: req 1, min_volume: 2000}
+- type: envelope
+  name: envelope
+  note: req 1
+  min: [-30, -20, 0]
+  max: [30, 20, 30]
+- type: region_empty
+  name: port_A_bore
+  note: req 2
+  region:
+    kind: cylinder
+    start: [-30, -8, 10]
+    end: [-22, -8, 10]
+    diameter: 7.8
+- type: region_solid
+  name: port_A_seal_face
+  note: req 2,3
+  region:
+    kind: tube
+    start: [-30, -8, 10]
+    end: [-26, -8, 10]
+    inner_diameter: 8.2
+    outer_diameter: 15
+- type: region_empty
+  name: port_B_bore
+  note: req 2
+  region:
+    kind: cylinder
+    start: [30, 8, 20]
+    end: [22, 8, 20]
+    diameter: 7.8
+- type: region_solid
+  name: port_B_seal_face
+  note: req 2,3
+  region:
+    kind: tube
+    start: [30, 8, 20]
+    end: [26, 8, 20]
+    inner_diameter: 8.2
+    outer_diameter: 15
+- type: region_empty
+  name: port_C_bore
+  note: req 2
+  region:
+    kind: cylinder
+    start: [0, 11, 30]
+    end: [0, 11, 22]
+    diameter: 7.8
+- type: region_solid
+  name: port_C_seal_face
+  note: req 2,3
+  region:
+    kind: tube
+    start: [0, 11, 30]
+    end: [0, 11, 26]
+    inner_diameter: 8.2
+    outer_diameter: 15
+- type: passage
+  name: passages
+  note: req 4,5
+  ports:
+  - name: A
+    center: [-30, -8, 10]
+    outward: [-1, 0, 0]
+    diameter: 8
+  - name: B
+    center: [30, 8, 20]
+    outward: [1, 0, 0]
+    diameter: 8
+  - name: C
+    center: [0, 11, 30]
+    outward: [0, 0, 1]
+    diameter: 8
+  min_bore: 5.9
+- type: region_empty
+  name: bolt_clear
+  note: req 6
+  region:
+    kind: cylinder
+    start: [0, 0, 0]
+    end: [0, 0, 30]
+    diameter: 6.4
+- type: region_solid
+  name: bolt_base
+  note: req 6
+  region:
+    kind: tube
+    start: [0, 0, 0]
+    end: [0, 0, 5]
+    inner_diameter: 6.8
+    outer_diameter: 11.6
+- {type: min_wall, name: min_wall, note: req 7, thickness: 2.5}

@@ -29,6 +29,7 @@ def contract_sha256(task: str) -> str:
     h = hashlib.sha256()
     for name in ("naive.yaml", "hardened.yaml", "truth.py"):
         h.update((TASKS / task / name).read_bytes())
+    h.update((TASKS / "_truthlib.py").read_bytes())
     return h.hexdigest()
 
 

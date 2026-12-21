@@ -139,8 +139,7 @@ class HoleCheck(_Check):
     Along the axis from `start` to `end` (both faces of the wall):
       - cylinder of diameter (d - tol) is empty
       - ring from (d + tol) to (d + tol + 2*ring_width) is solid
-    If `slab_min`/`slab_max` are used the wall thickness is free: the ring only needs
-    to be solid from `start` for `solid_depth`.
+    With `solid_depth` the ring only needs to be solid that far from `start`.
     """
 
     type: Literal["hole"]
@@ -267,11 +266,48 @@ class MinWallCheck(_Check):
     samples: int = 20000
 
 
+class SeatCheck(_Check):
+    """A bolt head lands on a flat face square to the axis, somewhere along start..end.
+
+    Tube(inner_diameter, outer_diameter) from `start` (inside the wall) to `end` (outside).
+    Let h = filled volume / tube cross-section area. The tube must be >= 98% filled from
+    start to h-0.15 and <= 2% filled from h+0.15 to end, and h must be >= min_height.
+    Slopes, ledges, holes in the seat and floating material all fail.
+    """
+
+    type: Literal["seat"]
+    body: str = "part"
+    start: Vec
+    end: Vec
+    inner_diameter: float
+    outer_diameter: float
+    min_height: float = 0.0
+
+
+class LoadPathCheck(_Check):
+    """Material that really carries load along z between `lo` and `hi`: a voxel min-cut.
+
+    Voxelise the body (cell size `cell`). Above `hi`, everything connected to any `sources`
+    region is one super-source; below `lo`, everything connected to any `sinks` region is one
+    super-sink. In between, 6-neighbour voxels share an edge of capacity cell^2. The max flow
+    is the load-carrying area; dangling or bypassed material adds nothing. Fail if < min_area.
+    """
+
+    type: Literal["load_path"]
+    body: str = "part"
+    sources: list[Primitive]
+    sinks: list[Primitive]
+    lo: float
+    hi: float
+    cell: float = 0.5
+    min_area: float
+
+
 Check = Annotated[
     Union[
         SolidCheck, EnvelopeCheck, RegionEmptyCheck, RegionSolidCheck, HoleCheck,
         ConnectedCheck, SectionAreaCheck, InsertionCheck, BlockedCheck, ClearanceCheck,
-        EnclosedCheck, PassageCheck, MinWallCheck,
+        EnclosedCheck, PassageCheck, MinWallCheck, SeatCheck, LoadPathCheck,
     ],
     Field(discriminator="type"),
 ]

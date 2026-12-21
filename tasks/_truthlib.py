@@ -148,26 +148,37 @@ def voxels(mesh, lo, hi, h) -> Grid:
     return Grid(lo, h, inside.reshape(tuple(shape)))
 
 
-def thin_spots(g: Grid, limit: float) -> tuple[float, int, list[float] | None]:
-    """Walls thinner than `limit`: (thinnest value, voxel count, where).
+def thin_spots(g: Grid, mesh, limit: float) -> tuple[float, int, list[float] | None]:
+    """Walls thinner than `limit`: (thinnest value, number of confirmed samples, where).
 
-    The distance transform peaks in the middle of a wall. A peak that stays the largest value
-    within `limit` mm of itself is a real wall centre; along a sharp corner the value keeps
-    rising inwards, so corners are not reported. Thickness is read as 2 x distance, which
-    overstates by at most one voxel, so this only reports clear violations.
+    1. Candidates: voxels where the distance transform peaks (roughly) below limit / 2, i.e.
+       the middle of something thin. Loose on purpose, so it also picks up some wedges.
+    2. Each candidate is measured on the mesh: a line through it, square to the nearest
+       surface, gives the real thickness. It counts only if the two faces are within 30
+       degrees of parallel, so sharp edges and blends are not called walls.
     """
     pad = np.pad(g.solid, 1)
     dist = ndi.distance_transform_edt(pad)[1:-1, 1:-1, 1:-1].astype(np.float32) * g.h
     r = max(1, int(np.ceil(0.75 * limit / g.h)))
     peak = ndi.maximum_filter(dist, size=2 * r + 1)
-    bad = g.solid & (2 * dist < limit) & (dist >= peak - 0.12 * r * g.h)
-    lab, n = ndi.label(bad, np.ones((3, 3, 3)))
-    if not n:
+    # distance reads up to one voxel high, so widen the net by that much
+    cand = np.argwhere(g.solid & (2 * dist < limit + g.h) & (dist >= peak - 0.25 * r * g.h))
+    if not len(cand):
         return float("inf"), 0, None
-    size = np.bincount(lab.ravel())[1:]
-    big = int(size.argmax()) + 1
-    at = np.argwhere(lab == big).mean(0)
-    return float(2 * np.median(dist[lab == big])), int(size.max()), (g.lo + (at + 0.5) * g.h).round(1).tolist()
+    if len(cand) > 3000:
+        cand = cand[np.random.default_rng(0).choice(len(cand), 3000, replace=False)]
+    p = g.lo + (cand + 0.5) * g.h
+    _, d, tri = trimesh.proximity.closest_point(mesh, p)
+    n = mesh.face_normals[tri]  # outward normal of the nearest face
+    origins, back = p + n * (d[:, None] - 1e-3), -n
+    loc, ray, far = mesh.ray.intersects_location(origins, back, multiple_hits=False)
+    thick = np.linalg.norm(loc - origins[ray], axis=1) + 1e-3
+    parallel = np.einsum("ij,ij->i", mesh.face_normals[far], n[ray]) < -np.cos(np.radians(30))
+    bad = parallel & (thick < limit) & (thick > 0.01)
+    if not bad.any():
+        return float("inf"), 0, None
+    i = np.flatnonzero(bad)[thick[bad].argmin()]
+    return float(thick[i]), int(bad.sum()), p[ray[i]].round(1).tolist()
 
 
 def load_area(g: Grid, sources: np.ndarray, sinks: np.ndarray, z_lo: float, z_hi: float) -> float:

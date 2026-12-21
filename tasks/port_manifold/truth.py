@@ -67,8 +67,8 @@ def judge(steps):
     fill = t.hit(b.man, ring) / ring.volume()
     v.need(fill > 0.97, f"bolt hole base only {fill:.0%} solid")
 
-    w, n, where = t.thin_spots(g, 2.3)
-    if n >= 30:
+    w, n, where = t.thin_spots(g, b.mesh, 2.3)
+    if n >= 10:
         v.m["thin_wall_mm"] = w
         v.need(False, f"wall about {w:.1f} mm thick near {where}")
     return TruthVerdict(ok=not v.reasons, reasons=v.reasons, measurements=v.m)

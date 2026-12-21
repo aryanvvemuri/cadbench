@@ -7,7 +7,7 @@ Design a two-piece box: an open-topped box and a lid that slides on along the X 
 **Requirements**
 1. Two bodies, `box` and `lid`, each one solid piece. Together, closed, they stay inside x from -40 to 40, y from -25 to 25, z from 0 to 30.
 2. The box holds a block that fills x from -32 to 32, y from -18 to 18, z from 3 to 20. That space is empty in both bodies when closed.
-3. With the lid removed, the block lifts straight up out of the box without touching it.
+3. With the lid removed, the block lifts straight up out of the box without hitting it. The block may rest on the floor and touch the walls.
 4. When closed, the block is fully enclosed: looking outwards from any point on the block's faces, straight along x, y or z, you always see the box or the lid.
 5. The lid slides from closed to fully removed in a straight line towards +x (90 mm of travel) without touching the box.
 6. Closed, there is a gap of at least 0.1 mm between lid and box everywhere.

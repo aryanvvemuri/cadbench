@@ -72,6 +72,13 @@ def judge(steps):
     v.need(worst[0] < 0.5, f"lid hits the box after sliding {worst[1]:.1f} mm ({worst[0]:.1f} mm^3)")
     v.need(max(clash(dx=-x) for x in (0.6, 0.85, 1.1)) > TOUCH, "nothing stops the lid at -x")
 
+    # Stated requirement: held down on both sides, front and back.
+    lifted = lid.man.translate((0, 0, 1.1)) ^ box.man
+    for side, y in (("y>0", (0, 30)), ("y<0", (-30, 0))):
+        for end, x in (("front", (0, 45)), ("back", (-45, 0))):
+            held = t.hit(lifted, t.box([x[0], y[0], 0], [x[1], y[1], 40]))
+            v.need(held > TOUCH, f"lid not held down at the {end} of the {side} side")
+
     # Try to wiggle the lid off: explore every reachable shift and tilt while closed.
     for pivot in pivots:
         reach, escaped = wiggle(clash, pivot)
@@ -86,8 +93,8 @@ def judge(steps):
 
     for name, b in (("box", box), ("lid", lid)):
         lo, hi = b.mesh.bounds[0] - 0.45, b.mesh.bounds[1] + 0.45
-        w, n, at = t.thin_spots(t.voxels(b.mesh, lo, hi, 0.15), 1.4)
-        if n >= 60:
+        w, n, at = t.thin_spots(t.voxels(b.mesh, lo, hi, 0.15), b.mesh, 1.4)
+        if n >= 10:
             v.m[f"{name}_thin_wall_mm"] = w
             v.need(False, f"{name}: wall about {w:.1f} mm thick near {at}")
     return TruthVerdict(ok=not v.reasons, reasons=v.reasons, measurements=v.m)

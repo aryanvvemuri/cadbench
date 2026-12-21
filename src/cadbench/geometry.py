@@ -5,64 +5,358 @@ NOT used by tasks/*/truth.py, which must stay independent.
 
 from __future__ import annotations
 
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 import trimesh
-from build123d import Shape, Solid
+from build123d import Compound, Location, Plane, Shape, Solid, import_step
+from nanocct.Bnd import Bnd_Box
+from nanocct.BRep import BRep_Tool
+from nanocct.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut
+from nanocct.BRepBndLib import BRepBndLib
+from nanocct.BRepBuilderAPI import BRepBuilderAPI_Copy, BRepBuilderAPI_MakeFace
+from nanocct.BRepCheck import BRepCheck_Analyzer, BRepCheck_NoError, BRepCheck_Shell
+from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
+from nanocct.BRepGProp import BRepGProp
+from nanocct.BRepMesh import BRepMesh_IncrementalMesh
+from nanocct.gp import gp_Dir, gp_Pln, gp_Pnt
+from nanocct.GProp import GProp_GProps
+from nanocct.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SHELL, TopAbs_SOLID
+from nanocct.TopExp import TopExp_Explorer
+from nanocct.TopLoc import TopLoc_Location
+from nanocct import TopoDS
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
 
 from .schemas import Primitive, Vec
-
-
-def load_step(path: str | Path) -> Shape:
-    """Import a STEP file. Raises ValueError if it is unreadable or holds no solid."""
-    raise NotImplementedError
-
-
-def make_primitive(p: Primitive) -> Solid:
-    """Build the primitive in absolute coordinates (cylinders/tubes work on any axis)."""
-    raise NotImplementedError
-
-
-def primitive_volume(p: Primitive) -> float:
-    """Analytic volume."""
-    raise NotImplementedError
-
-
-def validity_errors(shape: Shape) -> list[str]:
-    """[] if BRepCheck passes, all shells are closed, every solid has positive volume,
-    and solids do not overlap each other. Otherwise human-readable reasons."""
-    raise NotImplementedError
-
-
-def overlap(a: Shape, b: Shape) -> tuple[float, Vec | None]:
-    """(volume of a∩b in mm^3, centroid of it or None). Robust to empty results, to
-    boolean results that are lists/compounds, and to touching-only contact (0 volume).
-    Must raise GeometryError, never return 0, when the kernel boolean fails."""
-    raise NotImplementedError
 
 
 class GeometryError(RuntimeError):
     """The kernel could not answer. Callers must treat this as a failed check."""
 
 
+# ---------------------------------------------------------------- small kernel helpers
+def _explore(shape, kind, avoid=None) -> list:
+    """Sub-shapes (raw TopoDS) of one kind, optionally only those outside `avoid` parents."""
+    ex = TopExp_Explorer(shape, kind) if avoid is None else TopExp_Explorer(shape, kind, avoid)
+    out = []
+    while ex.More():
+        out.append(ex.Current())
+        ex.Next()
+    return out
+
+
+def raw_solids(shape) -> list:
+    """The TopoDS solids inside a build123d or raw shape."""
+    raw = shape.wrapped if isinstance(shape, Shape) else shape
+    if raw is None or raw.IsNull():
+        return []
+    return [TopoDS.Solid(s) for s in _explore(raw, TopAbs_SOLID)]
+
+
+def signed_volume(raw) -> float:
+    """Negative for inside-out shells."""
+    props = GProp_GProps()
+    BRepGProp.VolumeProperties_s(raw, props)
+    return float(props.Mass())
+
+
+def centroid(shapes: list) -> Vec | None:
+    total, acc = 0.0, np.zeros(3)
+    for s in shapes:
+        props = GProp_GProps()
+        BRepGProp.VolumeProperties_s(s, props)
+        v, c = props.Mass(), props.CentreOfMass()
+        total += v
+        acc += v * np.array([c.X(), c.Y(), c.Z()])
+    if total <= 0:
+        return None
+    return tuple(float(x) for x in acc / total)
+
+
+def _bounds(raw) -> tuple[np.ndarray, np.ndarray]:
+    """Conservative (not tight) bounding box."""
+    box = Bnd_Box()
+    BRepBndLib.Add_s(raw, box)
+    if box.IsVoid():
+        raise GeometryError("shape has no bounding box")
+    lo, hi = box.CornerMin(), box.CornerMax()
+    return np.array([lo.X(), lo.Y(), lo.Z()]), np.array([hi.X(), hi.Y(), hi.Z()])
+
+
+def boolean(op_type, a, b, label: str):
+    """Run a two-argument BRepAlgoAPI operation, refusing null or invalid results."""
+    op = op_type(a, b)
+    if not op.IsDone() or op.HasErrors():
+        raise GeometryError(f"boolean {label} failed")
+    out = op.Shape()
+    if out is None or out.IsNull():
+        raise GeometryError(f"boolean {label} returned a null shape")
+    if _explore(out, TopAbs_SOLID) and not BRepCheck_Analyzer(out).IsValid():
+        raise GeometryError(f"boolean {label} produced an invalid shape")
+    return out
+
+
+def common_solids(a: Shape, b: Shape) -> list:
+    """Raw solids of a∩b, computed per solid pair and cross-checked against a−b."""
+    sa, sb = raw_solids(a), raw_solids(b)
+    if not sa or not sb:
+        raise GeometryError("overlap needs two shapes that contain solids")
+    out: list = []
+    others = [(y, signed_volume(y), _bounds(y)) for y in sb]
+    for x in sa:
+        vx, (xlo, xhi) = signed_volume(x), _bounds(x)
+        for y, vy, (ylo, yhi) in others:
+            if np.any(xlo > yhi) or np.any(ylo > xhi):
+                continue
+            if not (vx > 0 and vy > 0):
+                raise GeometryError("solid with non-positive volume in boolean")
+            common = raw_solids(boolean(BRepAlgoAPI_Common, x, y, "common"))
+            vc = sum(signed_volume(s) for s in common)
+            tol = max(0.05, 1e-5 * vx)
+            if not -tol <= vc <= min(vx, vy) + tol:
+                raise GeometryError(f"common volume {vc:.4g} is outside [0, {min(vx, vy):.4g}]")
+            # An empty or partial common is only believed if a−b accounts for the rest of a.
+            cut = boolean(BRepAlgoAPI_Cut, x, y, "cut")
+            vd = sum(signed_volume(s) for s in raw_solids(cut))
+            if not abs(vd + vc - vx) <= tol:
+                raise GeometryError(
+                    f"inconsistent boolean: |a-b| {vd:.6g} + |a&b| {vc:.6g} != |a| {vx:.6g}"
+                )
+            out.extend(common)
+    return out
+
+
+def compound_of(solids: list) -> Compound:
+    return Compound([Solid(s) for s in solids])
+
+
+# ---------------------------------------------------------------- public interface
+def load_step(path: str | Path) -> Shape:
+    """Import a STEP file. Raises ValueError if it is unreadable or holds no solid."""
+    try:
+        shape = import_step(path)
+        found = raw_solids(shape)
+    except Exception as exc:
+        raise ValueError(f"cannot read STEP file {path}: {exc}") from exc
+    if not found:
+        raise ValueError(f"STEP file {path} holds no solid")
+    return shape
+
+
+def make_primitive(p: Primitive) -> Solid:
+    """Build the primitive in absolute coordinates (cylinders/tubes work on any axis)."""
+    if p.kind == "box":
+        size = [h - l for l, h in zip(p.min, p.max)]
+        if not min(size) > 0:
+            raise ValueError(f"box has non-positive size {size}")
+        return Solid.make_box(*size, Plane(origin=p.min))
+    start, end = np.array(p.start, float), np.array(p.end, float)
+    length = float(np.linalg.norm(end - start))
+    if not length > 0:
+        raise ValueError(f"{p.kind} has zero length")
+    axis = (end - start) / length
+    plane = Plane(origin=tuple(start), z_dir=tuple(axis))
+    if p.kind == "cylinder":
+        if not p.diameter > 0:
+            raise ValueError("cylinder diameter must be positive")
+        return Solid.make_cylinder(p.diameter / 2, length, plane)
+    if not 0 < p.inner_diameter < p.outer_diameter:
+        raise ValueError("tube needs 0 < inner_diameter < outer_diameter")
+    outer = Solid.make_cylinder(p.outer_diameter / 2, length, plane)
+    longer = Plane(origin=tuple(start - axis), z_dir=tuple(axis))
+    inner = Solid.make_cylinder(p.inner_diameter / 2, length + 2, longer)
+    result = raw_solids(boolean(BRepAlgoAPI_Cut, outer.wrapped, inner.wrapped, "tube"))
+    if len(result) != 1:
+        raise GeometryError("tube construction did not give one solid")
+    return Solid(result[0])
+
+
+def primitive_volume(p: Primitive) -> float:
+    """Analytic volume."""
+    if p.kind == "box":
+        return float(np.prod([h - l for l, h in zip(p.min, p.max)]))
+    length = float(np.linalg.norm(np.subtract(p.end, p.start)))
+    if p.kind == "cylinder":
+        return float(np.pi / 4 * p.diameter**2 * length)
+    return float(np.pi / 4 * (p.outer_diameter**2 - p.inner_diameter**2) * length)
+
+
+def validity_errors(shape: Shape) -> list[str]:
+    """[] if BRepCheck passes, all shells are closed, every solid has positive volume,
+    and solids do not overlap each other. Otherwise human-readable reasons."""
+    solids = raw_solids(shape)
+    if not solids:
+        return ["shape contains no solid"]
+    errors: list[str] = []
+    if not BRepCheck_Analyzer(shape.wrapped).IsValid():
+        errors.append("BRepCheck reports an invalid shape")
+    loose = len(_explore(shape.wrapped, TopAbs_FACE, TopAbs_SOLID))
+    if loose:
+        errors.append(f"{loose} face(s) do not belong to any solid")
+    for i, solid in enumerate(solids):
+        shells = [TopoDS.Shell(s) for s in _explore(solid, TopAbs_SHELL)]
+        if any(BRepCheck_Shell(s).Closed() != BRepCheck_NoError for s in shells):
+            errors.append(f"solid {i} has an open shell")
+            continue
+        volume = signed_volume(solid)
+        if not volume > 0:
+            errors.append(f"solid {i} has non-positive volume {volume:.4g}")
+        outer = sum(1 for s in shells if signed_volume(s) > 0)
+        if outer != 1:
+            errors.append(f"solid {i} has {outer} outer shells (disjoint or inside-out pieces)")
+    if not errors:
+        for (i, a), (j, b) in combinations(enumerate(solids), 2):
+            volume, _ = overlap(Solid(a), Solid(b))
+            if volume > 1e-3:
+                errors.append(f"solids {i} and {j} overlap by {volume:.4g} mm^3")
+    return errors
+
+
+def overlap(a: Shape, b: Shape) -> tuple[float, Vec | None]:
+    """(volume of a∩b in mm^3, centroid of it or None). Robust to empty results, to
+    boolean results that are lists/compounds, and to touching-only contact (0 volume).
+    Must raise GeometryError, never return 0, when the kernel boolean fails."""
+    try:
+        common = common_solids(a, b)
+        volume = float(sum(signed_volume(s) for s in common))
+        if not np.isfinite(volume):
+            raise GeometryError("overlap volume is not finite")
+        if volume <= 1e-9:
+            return 0.0, None
+        return volume, centroid(common)
+    except GeometryError:
+        raise
+    except Exception as exc:
+        raise GeometryError(f"overlap failed: {exc}") from exc
+
+
 def min_distance(a: Shape, b: Shape) -> tuple[float, Vec | None]:
     """BRepExtrema distance and nearest point on a. 0.0 when they overlap or one contains the other."""
-    raise NotImplementedError
+    volume, centre = overlap(a, b)
+    if volume > 1e-6:
+        return 0.0, centre
+    best, point = np.inf, None
+    for x in raw_solids(a):
+        for y in raw_solids(b):
+            calc = BRepExtrema_DistShapeShape(x, y)
+            if not calc.IsDone() or calc.NbSolution() < 1:
+                raise GeometryError("distance computation failed")
+            value = 0.0 if calc.InnerSolution() else float(calc.Value())
+            if value < best:
+                p = calc.PointOnShape1(1)
+                best, point = value, (p.X(), p.Y(), p.Z())
+    if not np.isfinite(best):
+        raise GeometryError("distance is not finite")
+    return best, point
 
 
 def section_area(shape: Shape, axis: str, value: float) -> float:
     """Area of the planar cut normal to axis at coordinate value."""
-    raise NotImplementedError
+    index = "xyz".index(axis)
+    solids = raw_solids(shape)
+    if not solids:
+        raise GeometryError("section of a shape without solids")
+    total = 0.0
+    for solid in solids:
+        lo, hi = _bounds(solid)
+        if value < lo[index] or value > hi[index]:
+            continue
+        origin, normal = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+        origin[index], normal[index] = value, 1.0
+        plane = gp_Pln(gp_Pnt(*origin), gp_Dir(*normal))
+        reach = 2 * float(np.abs(np.concatenate([lo, hi])).max()) + 10
+        face = BRepBuilderAPI_MakeFace(plane, -reach, reach, -reach, reach).Face()
+        cut = boolean(BRepAlgoAPI_Common, solid, face, "section")
+        for f in _explore(cut, TopAbs_FACE):
+            props = GProp_GProps()
+            BRepGProp.SurfaceProperties_s(f, props)
+            total += float(props.Mass())
+    if not np.isfinite(total) or total < 0:
+        raise GeometryError(f"section area {total} is not usable")
+    return total
 
 
 def translated(shape: Shape, offset: Vec) -> Shape:
-    raise NotImplementedError
+    return shape.moved(Location(tuple(float(v) for v in offset)))
 
 
 def to_mesh(shape: Shape, linear: float = 0.05, angular: float = 0.2) -> trimesh.Trimesh:
     """Watertight, outward-oriented triangle mesh with merged vertices."""
-    raise NotImplementedError
+    raw = BRepBuilderAPI_Copy(shape.wrapped, True, False).Shape()
+    BRepMesh_IncrementalMesh(raw, linear, False, angular, False)
+    vertices: list = []
+    faces: list = []
+    for item in _explore(raw, TopAbs_FACE):
+        face = TopoDS.Face(item)
+        loc = TopLoc_Location()
+        tri = BRep_Tool.Triangulation_s(face, loc)
+        if tri is None:
+            raise GeometryError("a face could not be triangulated")
+        trsf = loc.Transformation()
+        base = len(vertices)
+        for i in range(1, tri.NbNodes() + 1):
+            p = tri.Node(i).Transformed(trsf)
+            vertices.append((p.X(), p.Y(), p.Z()))
+        flip = face.Orientation() == TopAbs_REVERSED
+        for i in range(1, tri.NbTriangles() + 1):
+            t = tri.Triangle(i)
+            a, b, c = t.Value(1), t.Value(2), t.Value(3)
+            if flip:
+                b, c = c, b
+            faces.append((base + a - 1, base + b - 1, base + c - 1))
+    if not faces:
+        raise GeometryError("meshing produced no triangles")
+    v = np.array(vertices, float)
+    f = np.array(faces, np.int64)
+    # Weld nodes closer than 1e-5 (shared edges are discretised once per face).
+    pairs = cKDTree(v).query_pairs(1e-5, output_type="ndarray")
+    graph = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(len(v), len(v)))
+    _, labels = connected_components(graph, directed=False)
+    _, first = np.unique(labels, return_index=True)
+    v, f = v[first], labels[f]
+    f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
+    mesh = trimesh.Trimesh(v, f, process=False)
+    if not mesh.is_watertight or not mesh.is_winding_consistent:
+        raise GeometryError("mesh is not watertight (open or non-manifold edges)")
+    if not mesh.volume > 0:
+        raise GeometryError("mesh is inside-out")
+    return mesh
+
+
+def wall_rays(
+    mesh: trimesh.Trimesh, samples: int, seed: int = 0
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """All opposed-wall hits as (start points, hit points, distances)."""
+    eps = 1e-4
+    normals, areas = mesh.face_normals, mesh.area_faces
+    # Slivers (seams, tangent joints) have meaningless normals: neither shoot from nor count them.
+    edges = np.linalg.norm(mesh.triangles - np.roll(mesh.triangles, 1, axis=1), axis=2).max(axis=1)
+    usable = 2 * areas > 0.01 * edges  # shortest altitude above 0.01 mm
+    good = np.flatnonzero(usable)
+    points = [mesh.triangles_center[good]]
+    index = [good]
+    if samples > 0:
+        p, i = trimesh.sample.sample_surface(mesh, samples, seed=seed)
+        keep = usable[i]
+        points.append(np.asarray(p)[keep])
+        index.append(np.asarray(i)[keep])
+    points, index = np.vstack(points), np.concatenate(index)
+    directions = -normals[index]
+    origins = points + directions * eps
+    hit = np.asarray(mesh.ray.intersects_first(origins, directions))
+    ok = (hit >= 0) & (hit != index) & usable[hit]
+    ok[ok] = np.einsum("ij,ij->i", normals[index[ok]], normals[hit[ok]]) < -0.7
+    points, origins, directions, hit = points[ok], origins[ok], directions[ok], hit[ok]
+    n_hit = normals[hit]
+    t = np.einsum("ij,ij->i", mesh.triangles[hit][:, 0] - origins, n_hit) / np.einsum(
+        "ij,ij->i", directions, n_hit
+    )
+    distance = t + eps
+    keep = ~(distance <= 1e-4)  # keep NaN so that it fails the check
+    return points[keep], (origins + directions * t[:, None])[keep], distance[keep]
 
 
 def thinnest_wall(mesh: trimesh.Trimesh, samples: int, seed: int = 0) -> tuple[float, Vec | None]:
@@ -70,9 +364,70 @@ def thinnest_wall(mesh: trimesh.Trimesh, samples: int, seed: int = 0) -> tuple[f
 
     Samples are area-weighted PLUS at least one per triangle group so small thin features are
     not missed. Deterministic for a given seed. Returns (inf, None) if nothing qualifies."""
-    raise NotImplementedError
+    points, _, distance = wall_rays(mesh, samples, seed)
+    if not len(distance):
+        return float("inf"), None
+    i = int(np.argmin(distance))  # argmin returns the first NaN if any
+    return float(distance[i]), tuple(float(x) for x in points[i])
 
 
 def rays_hit(meshes: list[trimesh.Trimesh], origins: np.ndarray, directions: np.ndarray) -> np.ndarray:
     """Boolean per ray: hits any mesh."""
-    raise NotImplementedError
+    origins, directions = np.asarray(origins, float), np.asarray(directions, float)
+    result = np.zeros(len(origins), bool)
+    for mesh in meshes:
+        todo = np.flatnonzero(~result)
+        if not len(todo):
+            break
+        result[todo] = mesh.ray.intersects_any(origins[todo], directions[todo])
+    return result
+
+
+def voxelize(mesh: trimesh.Trimesh, axes: list[np.ndarray]) -> np.ndarray:
+    """Inside/outside at the grid points axes[0] x axes[1] x axes[2], by ray parity along z.
+
+    Each axis is uniformly spaced and increasing. The caller keeps the grid off mesh faces and
+    edges. Raises GeometryError if a column crosses the surface an odd number of times."""
+    xs, ys, zs = axes
+    tri = mesh.triangles
+    first, count = [], []
+    for k, grid in enumerate((xs, ys)):
+        lo = np.searchsorted(grid, tri[:, :, k].min(axis=1), side="left")
+        hi = np.searchsorted(grid, tri[:, :, k].max(axis=1), side="right")
+        first.append(lo)
+        count.append(hi - lo)
+    per_triangle = count[0] * count[1]
+    t = np.repeat(np.arange(len(tri)), per_triangle)
+    local = np.arange(per_triangle.sum()) - np.repeat(np.cumsum(per_triangle) - per_triangle, per_triangle)
+    i = first[0][t] + local // count[1][t]
+    j = first[1][t] + local % count[1][t]
+    ids = mesh.faces[t]
+    point = np.column_stack([xs[i], ys[j]])
+    xy = mesh.vertices[:, :2]
+    a, b, c = tri[t, 0], tri[t, 1], tri[t, 2]
+    e1, e2 = b - a, c - a
+    det = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
+    hit = np.abs(det) > 1e-12
+    weights = []
+    for k in range(3):
+        p, q = ids[:, (k + 1) % 3], ids[:, (k + 2) % 3]
+        # Both triangles on an edge must compute the identical number: order by vertex index.
+        low, high = xy[np.minimum(p, q)], xy[np.maximum(p, q)]
+        d = high - low
+        side = d[:, 0] * (point[:, 1] - low[:, 1]) - d[:, 1] * (point[:, 0] - low[:, 0])
+        # A point exactly on the edge is treated as nudged by (e, e^2), so one side owns it.
+        sign = np.sign(side)
+        sign = np.where(sign == 0, -np.sign(d[:, 1]), sign)
+        sign = np.where(sign == 0, np.sign(d[:, 0]), sign)
+        flip = np.where(p < q, 1.0, -1.0)
+        hit &= sign * flip == np.sign(det)
+        weights.append(side * flip)
+    i, j = i[hit], j[hit]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z = sum(w[hit] * tri[t[hit], k, 2] for k, w in enumerate(weights)) / det[hit]
+    crossings = np.zeros((len(xs), len(ys), len(zs) + 1), np.int32)
+    np.add.at(crossings, (i, j, np.searchsorted(zs, z)), 1)
+    below = np.cumsum(crossings, axis=2)
+    if np.any(below[:, :, -1] % 2):
+        raise GeometryError("voxelisation: a ray crossed the surface an odd number of times")
+    return (below[:, :, :-1] % 2).astype(bool)

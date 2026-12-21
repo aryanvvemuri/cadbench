@@ -12,3 +12,6 @@ Wrong if any of these is true:
 - Any wall is clearly thinner than 1.5 mm (below 1.4 mm).
 
 Not wrong: no finger grip, no detent, unusual rail shapes, extra bulk.
+
+Added before the contract freeze, after testing development parts:
+- The lid is not held down on both sides, front and back. A stiff lid held only at the back stays on, but the prompt requires all four, so it is wrong.

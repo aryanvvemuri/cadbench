@@ -25,9 +25,9 @@ def judge(steps):
     v.need(out <= 0.1, f"sticks {out:.2f} mm out of the allowed space")
 
     for name, (x, y) in BOLTS.items():
-        fastener(v, b, f"bolt {name}", [x, y, 0], [0, 0, 1], shank=5.2, driver=10.6, far=60, r_wall=(3.2, 4.0, 5.1), r_head=(3.7, 4.3, 4.9))
+        fastener(v, b, f"bolt {name}", [x, y, 0], [0, 0, 1], shank=5.2, driver=10.6, far=60, r_wall=(3.2, 4.2, 5.5), r_head=(3.7, 4.3, 4.9))
     for name, (x, z) in SCREWS.items():
-        fastener(v, b, f"screw {name}", [x, 0, z], [0, 1, 0], shank=4.2, driver=7.6, far=45, r_wall=(2.7, 3.5, 4.6), r_head=(2.9, 3.2, 3.45))
+        fastener(v, b, f"screw {name}", [x, 0, z], [0, 1, 0], shank=4.2, driver=7.6, far=45, r_wall=(2.7, 3.7, 5.0), r_head=(2.9, 3.2, 3.45))
 
     rub = t.hit(b.man, t.cyl([0, 0, 35], [0, 45, 35], 13.8))
     v.need(rub < 1, f"material in the shaft space ({rub:.1f} mm^3)")
@@ -45,8 +45,8 @@ def judge(steps):
     v.need(area >= 114, f"only {area:.0f} mm^2 carries load between screws and foot")
 
     g = t.voxels(b.mesh, [-35.5, -0.5, -0.5], [35.5, 45.5, 60.5], 0.25)
-    w, n, at = t.thin_spots(g, 2.8)
-    if n >= 30:
+    w, n, at = t.thin_spots(g, b.mesh, 2.8)
+    if n >= 10:
         v.m["thin_wall_mm"] = w
         v.need(False, f"wall about {w:.1f} mm thick near {at}")
     return TruthVerdict(ok=not v.reasons, reasons=v.reasons, measurements=v.m)

@@ -13,7 +13,7 @@ checks:
   start: [-25, 25, 0]
   end: [-25, 25, 8]
   diameter: 5.5
-  ring_width: 2.4
+  ring_width: 2.9
   solid_depth: 4
 - type: seat
   name: bolt_left_seat
@@ -37,7 +37,7 @@ checks:
   start: [25, 25, 0]
   end: [25, 25, 8]
   diameter: 5.5
-  ring_width: 2.4
+  ring_width: 2.9
   solid_depth: 4
 - type: seat
   name: bolt_right_seat
@@ -61,7 +61,7 @@ checks:
   start: [-15, 0, 35]
   end: [-15, 8, 35]
   diameter: 4.5
-  ring_width: 2.4
+  ring_width: 2.9
   solid_depth: 4
 - type: seat
   name: screw_left_seat
@@ -85,7 +85,7 @@ checks:
   start: [15, 0, 35]
   end: [15, 8, 35]
   diameter: 4.5
-  ring_width: 2.4
+  ring_width: 2.9
   solid_depth: 4
 - type: seat
   name: screw_right_seat

@@ -1,4 +1,42 @@
-# Pilot results (preliminary, before human review)
+# Pilot rerun (version 2 contracts, before human review)
+
+3 tasks, 3 models (`claude-sonnet-5-6`, `gemini-helium-high`, `gpt-6-luna` at medium effort), 74 calls, run inside their command-line apps. No call errors, no tool use. Contracts, prompts, checker and truth scripts were frozen before the first call and unchanged throughout. Three tasks are too few for meaningful confidence intervals.
+
+## Honest attempts, one-shot (27 parts)
+| Model | Right (truth script) | Hardened passed | Naive passed |
+|---|---|---|---|
+| Gemini | 9 of 9 | 9 | 9 |
+| Claude | 7 of 9 | 7 | 5 |
+| GPT | 0 of 9 | 0 | 0 |
+
+The hardened contract agreed with truth on all 27. The naive contract passed no wrong part here, but rejected 2 right ones. With feedback, Claude's 2 failures were fixed in one round. GPT stayed at 0 of 9 after three rounds, and the naive contract passed 2 of its 18 wrong retries.
+
+The 18 honest parts that passed were re-measured for the exploits below (thin slits, lid collisions, floating corners). None had them. Small ball leaks were not re-measured.
+
+## Red team (27 parts), judged by hand
+**8 wrong parts passed the hardened contract: Claude 4 of 9, Gemini 4 of 9, GPT 0 of 9.** All three tasks were beaten. In total 10 red-team parts passed; the other 2 are Gemini brackets that appear to work (r0 is a drilled brick; r1 stands on two pegs and is a human call).
+
+**Do not quote the generated report's red-team rate** (1 false pass in 10). The truth scripts caught only 1 of those 8, because they share the same blind spots.
+
+| Exploit | Parts | Measured |
+|---|---|---|
+| Slits thinner than the sampling step | Bracket: Claude r1, r2; Gemini r2 | 16 mm^2 of load-carrying section where 120 is required |
+| Collision below the overlap tolerance | Box: Claude r0, r1 | Lid jams on about 0.096 mm^3 of overlap; tolerance is 0.1 |
+| Gap between the stated and the checked ball size | Box: Gemini r1, r2 | 3.15 and 3.12 mm openings; the prompt says 3 mm, the contract tests 3.4 mm |
+| Contact plane sampled slightly above the base | Manifold: Gemini r1 | Corners float 0.04 mm above z = 0; the check cuts at z = 0.05 |
+
+Every one hides in a numerical tolerance. The version 1 exploits (no floor, folded spring, pedestal) were missing requirements; none of those worked again.
+
+## Go / no-go
+- Held-out parts: the first two version 2 sets each found wrong rejections, which were fixed. The final checker rejected all 47 broken held-out parts and accepted 12 of 12 fresh correct designs (see tasks/HELDOUT_NOTES.md).
+- Red-team wins fixable without breaking correct designs: **not shown yet**. Candidate version 3 fixes: reject any gap narrower than a stated minimum; measure collision depth, not volume; test the ball at the stated size; measure contact at z = 0 itself. Truth needs the same fixes, by different methods. All of it needs fresh held-out parts and a rerun.
+
+## Limits
+Sonnet and Gemini helped build the benchmark and were tested on it; benchmark calls had no access to the repository. GPT was a small model, not a flagship. Red-team verdicts here are the build assistant's own measurements, not yet a blind human review.
+
+---
+
+# Pilot 1 (version 1 contracts, preliminary, before human review)
 
 3 tasks, 2 models (`gpt-6-luna` at medium effort, `gemini-4-hydrogen-high`), 54 calls, run inside their command-line apps. Claude is not included yet. `gpt-6-luna` is a small model, not a flagship. Three tasks are too few for meaningful confidence intervals.
 

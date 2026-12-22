@@ -182,8 +182,9 @@ def test_open_mesh_is_retried_finer(monkeypatch):
 
 @pytest.mark.parametrize("width, thin", [(0.3, False), (3.0, True)])
 def test_tiny_sliver_is_not_a_wall(width, thin):
-    # a 0.5 mm thick fin standing 1 mm proud: thin area is 2 x width mm^2
-    part = Box(20, 20, 20) + Pos(0, 0, 10.4) * Box(0.5, width, 1.2)
+    # a 0.5 mm thick fin standing 0.5 mm proud: thin area is 0.8 mm^2 at 0.3 wide (all four
+    # sides) and 3 mm^2 at 3 wide (two sides)
+    part = Box(20, 20, 20) + Pos(0, 0, 10.15) * Box(0.5, width, 0.7)
     mesh = g.to_mesh(part, 0.02, 0.15)
     assert g.thinnest_wall(mesh, 20000)[0] < 0.6
     assert (g.thinnest_wall(mesh, 20000, min_area=1.0)[0] < 0.6) is thin

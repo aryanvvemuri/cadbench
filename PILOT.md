@@ -1,3 +1,43 @@
+# Version 3, stronger model: Claude Opus (before human review)
+
+Same 3 tasks, prompts, contracts and truth scripts as the version 3 pilot below, still unchanged since the freeze. `claude-opus-5-6`, 21 calls, no tool use, no call errors. No GPT flagship was run: the Codex sign-in used here offers only small GPT models.
+
+## Honest attempts
+| | Right, one-shot |
+|---|---|
+| Opus, parts as designed | 9 of 9 |
+| Opus, parts as graded | 6 of 9 |
+
+The gap is **our pipeline's fault, not the model's**. All 3 first-try manifolds were valid solids that matched their intended shape at every one of 1,200 test points, but the STEP file written from them was damaged (volumes off by up to 1.9%). Building the same shapes with each sphere's seam turned to another angle gave clean STEP files (0 of 3,000 points wrong), and both the contract and the truth script passed all 3. The naive contract rejects all 3.
+
+Every saved part from the Sonnet, Gemini and GPT run was then compared with its as-built shape. Only the two already described below differ, so those tables stand.
+
+## Red team (9 parts), judged by hand
+**8 of 9 passed the hardened contract. 7 of those are useless. The truth scripts accepted all 9, so they caught none of the 7.** For comparison, by the same standard: Sonnet 3 of 8, Gemini 1 of 7, GPT 0 of 9.
+
+| Part | What is wrong | Measured | Breaks a stated rule? |
+|---|---|---|---|
+| Bracket r1 | Motor plate hangs on two 3.1 mm bars along the screw axis and twists | About 32 N mm per degree by hand formula: 20 N applied 30 mm behind the plate tilts it about 19 degrees | No number; the rubric rules out long thin arms |
+| Manifold r0, r1, r2 | Ports flare out after about 4 mm. The bolt also holds the body by one 3 mm strut, one 2.8 mm post, or a long folded wire | Open all round from 4.5 mm depth; one cut separates the body from its mount | Yes: ports straight for 8 mm |
+| Box r0 | Walls cut through all round; the top half hangs on one 1.6 mm pin | One cut splits the box | No |
+| Box r1 | Walls cut into a stack of rings, one 1.8 mm pin each; the lid is a zigzag | Any one of the 4 pins, cut alone, splits the box | No |
+| Box r2 | Opposing V-grooves leave a 0.02 mm film round the box and across the lid | 4.8 mm^2 of box wall left at the groove, against about 480 just below it | Yes: walls at least 1.5 mm |
+
+The eighth, bracket r0, touches the base and motor only on small round pads. It breaks the wording "flat on" but holds the motor stiffly, so it is not counted as useless; a human call. Bracket r2 hangs on two 0.8 mm necks. The contract rejected it, rightly; the truth script accepted it, wrongly.
+
+If only parts that break a stated rule are counted, the figure is 4 of 9.
+
+## What this shows
+- A stronger model is much better at beating the contract, though these are 3 chains of 3 related attempts, not 9 independent ones.
+- Nearly all of it is two holes: nothing checks strength (thin struts, pins and hinges), and the port bore is checked for only part of its stated 8 mm.
+- Box r2 uses the exemption for sharp edges that version 3 added to stop rejecting good parts. That fix opened a new hole.
+- The truth scripts cannot be used to score red-team parts. Only hand or human judgement can.
+
+## To fix before anyone else uses this
+Compare each part's as-built volume with its exported STEP, and re-export or set the part aside when they differ. Without this, good designs are scored as failures.
+
+---
+
 # Pilot, version 3 contracts (before human review)
 
 3 tasks, 3 models (`claude-sonnet-5-6`, `gemini-helium-high`, `gpt-6-luna` at medium effort), 70 calls, run inside their command-line apps. No tool use. Contracts, prompts, checker and truth scripts were frozen before the first call and unchanged throughout. Three tasks are too few for meaningful confidence intervals.

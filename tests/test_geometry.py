@@ -151,3 +151,39 @@ def test_voxelize_volume_with_cavity(shift):
     inside = g.voxelize(g.to_mesh(part), [axis, axis, axis])
     # With shift 0 points lie on the faces, which may go to either side; columns stay sane.
     assert inside.sum() * 0.125 == pytest.approx(1000 - 64, rel=0.2 if shift == 0 else 1e-6)
+
+
+def test_section_window():
+    part = Box(20, 20, 20)
+    assert g.section_area(part, "z", 1.0, ((-5, -5, -99), (0, 15, 99))) == pytest.approx(75)
+    assert g.section_area(part, "x", 1.0, ((-99, 8, 8), (99, 50, 50))) == pytest.approx(4)
+    assert g.section_area(part, "z", 1.0, ((30, 30, -99), (40, 40, 99))) == pytest.approx(0)
+
+
+def test_open_mesh_is_retried_finer(monkeypatch):
+    real, seen = g._mesh, []
+
+    def flaky(shape, linear, angular):
+        seen.append(linear)
+        if linear > 0.01:
+            raise g.NotWatertight("open")
+        return real(shape, linear, angular)
+
+    monkeypatch.setattr(g, "_mesh", flaky)
+    assert g.to_mesh(Box(2, 2, 2)).is_watertight and seen == [0.05, 0.01]
+
+    def broken(shape, linear, angular):
+        raise g.NotWatertight("open")
+
+    monkeypatch.setattr(g, "_mesh", broken)
+    with pytest.raises(g.NotWatertight):
+        g.to_mesh(Box(2, 2, 2))
+
+
+@pytest.mark.parametrize("width, thin", [(0.3, False), (3.0, True)])
+def test_tiny_sliver_is_not_a_wall(width, thin):
+    # a 0.5 mm thick fin standing 1 mm proud: thin area is 2 x width mm^2
+    part = Box(20, 20, 20) + Pos(0, 0, 10.4) * Box(0.5, width, 1.2)
+    mesh = g.to_mesh(part, 0.02, 0.15)
+    assert g.thinnest_wall(mesh, 20000)[0] < 0.6
+    assert (g.thinnest_wall(mesh, 20000, min_area=1.0)[0] < 0.6) is thin

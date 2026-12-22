@@ -268,6 +268,8 @@ class MinWallCheck(_Check):
 
     Shoot rays inward from face samples; count a hit only if the exit normal is opposed
     (dot < -0.7) so sharp edges are not reported as thin walls.
+    At least `min_area` mm^2 of surface must be too thin: tiny slivers where bores blend together
+    are not walls.
     """
 
     type: Literal["min_wall"]
@@ -275,6 +277,7 @@ class MinWallCheck(_Check):
     thickness: float
     tol: float = 0.05
     samples: int = 20000
+    min_area: float = 1.0
 
 
 class SeatCheck(_Check):

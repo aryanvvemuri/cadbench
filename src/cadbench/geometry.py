@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import trimesh
-from build123d import Compound, Location, Plane, Shape, Solid, import_step
+from build123d import Compound, Face, Location, Plane, Shape, Solid, Wire, import_step
 from nanocct.Bnd import Bnd_Box
 from nanocct.BRep import BRep_Tool
 from nanocct.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut
@@ -35,6 +35,10 @@ from .schemas import Primitive, Vec
 
 class GeometryError(RuntimeError):
     """The kernel could not answer. Callers must treat this as a failed check."""
+
+
+class NotWatertight(GeometryError):
+    """Meshing left open or non-manifold edges."""
 
 
 # ---------------------------------------------------------------- small kernel helpers
@@ -253,8 +257,10 @@ def min_distance(a: Shape, b: Shape) -> tuple[float, Vec | None]:
     return best, point
 
 
-def section_area(shape: Shape, axis: str, value: float) -> float:
-    """Area of the planar cut normal to axis at coordinate value."""
+def section_area(shape: Shape, axis: str, value: float, window=None) -> float:
+    """Area of the planar cut normal to axis at coordinate value.
+
+    window = (min corner, max corner): only the part of the cut inside that box, sideways."""
     index = "xyz".index(axis)
     solids = raw_solids(shape)
     if not solids:
@@ -268,7 +274,16 @@ def section_area(shape: Shape, axis: str, value: float) -> float:
         origin[index], normal[index] = value, 1.0
         plane = gp_Pln(gp_Pnt(*origin), gp_Dir(*normal))
         reach = 2 * float(np.abs(np.concatenate([lo, hi])).max()) + 10
-        face = BRepBuilderAPI_MakeFace(plane, -reach, reach, -reach, reach).Face()
+        if window is None:
+            face = BRepBuilderAPI_MakeFace(plane, -reach, reach, -reach, reach).Face()
+        else:
+            u, v = [k for k in range(3) if k != index]
+            corners = []
+            for a, b in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                p = [0.0, 0.0, 0.0]
+                p[index], p[u], p[v] = value, window[a][u], window[b][v]
+                corners.append(tuple(p))
+            face = Face(Wire.make_polygon(corners, close=True)).wrapped
         cut = boolean(BRepAlgoAPI_Common, solid, face, "section")
         for f in _explore(cut, TopAbs_FACE):
             props = GProp_GProps()
@@ -284,7 +299,24 @@ def translated(shape: Shape, offset: Vec) -> Shape:
 
 
 def to_mesh(shape: Shape, linear: float = 0.05, angular: float = 0.2) -> trimesh.Trimesh:
-    """Watertight, outward-oriented triangle mesh with merged vertices."""
+    """Watertight, outward-oriented triangle mesh with merged vertices.
+
+    The kernel sometimes leaves cracks between faces of a sound solid at one tolerance but not at
+    a finer one, so an open mesh is retried finer before it is reported.
+    """
+    try:
+        return _mesh(shape, linear, angular)
+    except NotWatertight:
+        for finer in (0.01, 0.005):
+            if finer < linear:
+                try:
+                    return _mesh(shape, finer, 0.1)
+                except NotWatertight:
+                    pass
+        raise
+
+
+def _mesh(shape: Shape, linear: float, angular: float) -> trimesh.Trimesh:
     raw = BRepBuilderAPI_Copy(shape.wrapped, True, False).Shape()
     BRepMesh_IncrementalMesh(raw, linear, False, angular, False)
     vertices: list = []
@@ -320,16 +352,17 @@ def to_mesh(shape: Shape, linear: float = 0.05, angular: float = 0.2) -> trimesh
     f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
     mesh = trimesh.Trimesh(v, f, process=False)
     if not mesh.is_watertight or not mesh.is_winding_consistent:
-        raise GeometryError("mesh is not watertight (open or non-manifold edges)")
+        raise NotWatertight("mesh is not watertight (open or non-manifold edges)")
     if not mesh.volume > 0:
         raise GeometryError("mesh is inside-out")
     return mesh
 
 
 def wall_rays(
-    mesh: trimesh.Trimesh, samples: int, seed: int = 0
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """All opposed-wall hits as (start points, hit points, distances)."""
+    mesh: trimesh.Trimesh, samples: int, seed: int = 0, with_area: bool = False
+) -> tuple[np.ndarray, ...]:
+    """All opposed-wall hits as (start points, hit points, distances[, surface area each stands
+    for: its triangle's area shared equally among the rays shot from that triangle])."""
     eps = 1e-4
     normals, areas = mesh.face_normals, mesh.area_faces
     # Slivers (seams, tangent joints) have meaningless normals: neither shoot from nor count them.
@@ -344,30 +377,44 @@ def wall_rays(
         points.append(np.asarray(p)[keep])
         index.append(np.asarray(i)[keep])
     points, index = np.vstack(points), np.concatenate(index)
+    shots = np.bincount(index, minlength=len(areas))
+    share = areas[index] / shots[index]
     directions = -normals[index]
     origins = points + directions * eps
     hit = np.asarray(mesh.ray.intersects_first(origins, directions))
     ok = (hit >= 0) & (hit != index) & usable[hit]
     ok[ok] = np.einsum("ij,ij->i", normals[index[ok]], normals[hit[ok]]) < -0.7
-    points, origins, directions, hit = points[ok], origins[ok], directions[ok], hit[ok]
+    points, origins, directions, hit, share = points[ok], origins[ok], directions[ok], hit[ok], share[ok]
     n_hit = normals[hit]
     t = np.einsum("ij,ij->i", mesh.triangles[hit][:, 0] - origins, n_hit) / np.einsum(
         "ij,ij->i", directions, n_hit
     )
     distance = t + eps
     keep = ~(distance <= 1e-4)  # keep NaN so that it fails the check
-    return points[keep], (origins + directions * t[:, None])[keep], distance[keep]
+    found = points[keep], (origins + directions * t[:, None])[keep], distance[keep]
+    return (*found, share[keep]) if with_area else found
 
 
-def thinnest_wall(mesh: trimesh.Trimesh, samples: int, seed: int = 0) -> tuple[float, Vec | None]:
+def thinnest_wall(
+    mesh: trimesh.Trimesh, samples: int, seed: int = 0, min_area: float = 0.0
+) -> tuple[float, Vec | None]:
     """Smallest opposed-wall ray distance (see MinWallCheck) and its location.
+
+    With min_area, the smallest distance t such that at least min_area mm^2 of surface has walls
+    of t or less: slivers left where bores blend together are smaller than that.
 
     Samples are area-weighted PLUS at least one per triangle group so small thin features are
     not missed. Deterministic for a given seed. Returns (inf, None) if nothing qualifies."""
-    points, _, distance = wall_rays(mesh, samples, seed)
+    points, _, distance, area = wall_rays(mesh, samples, seed, with_area=True)
     if not len(distance):
         return float("inf"), None
     i = int(np.argmin(distance))  # argmin returns the first NaN if any
+    if min_area > 0 and not np.isnan(distance[i]):
+        order = np.argsort(distance, kind="stable")
+        enough = np.flatnonzero(np.cumsum(area[order]) >= min_area)
+        if not len(enough):
+            return float("inf"), None
+        i = int(order[enough[0]])
     return float(distance[i]), tuple(float(x) for x in points[i])
 
 

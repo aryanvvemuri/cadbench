@@ -36,20 +36,15 @@ class Body:
 
 
 def load(path: str) -> Body:
-    """Raises ValueError when the shape is not a closed solid."""
-    verts, faces, n = [], [], 0
-    for solid in import_step(path).solids():
-        v, f = solid.tessellate(0.03, 0.15)
-        verts += [(p.X, p.Y, p.Z) for p in v]
-        faces += [tuple(i + n for i in t) for t in f]
-        n = len(verts)
-    if not faces:
-        raise ValueError("no solid geometry")
-    mesh = trimesh.Trimesh(np.array(verts), np.array(faces), process=False)
-    mesh.merge_vertices(digits_vertex=5)
-    mesh.update_faces(mesh.nondegenerate_faces(height=1e-9))
-    mesh.remove_unreferenced_vertices()
-    if not mesh.is_watertight:
+    """Raises ValueError when the shape is not a closed solid.
+
+    Meshing can leave cracks in a sound solid at one tolerance and not at a finer one, so an open
+    mesh is tried again before the part is blamed."""
+    for linear, angular in ((0.03, 0.15), (0.01, 0.1), (0.005, 0.1)):
+        mesh = _tessellate(path, linear, angular)
+        if mesh.is_watertight:
+            break
+    else:
         raise ValueError("surface is not closed")
     if mesh.volume < 0:
         mesh.invert()
@@ -59,6 +54,22 @@ def load(path: str) -> Body:
     # Union with itself resolves bodies that overlap or touch, so pieces means loose pieces.
     pieces = sum(1 for p in man.decompose() if p.volume() > 0)
     return Body(mesh, man, pieces)
+
+
+def _tessellate(path: str, linear: float, angular: float) -> trimesh.Trimesh:
+    verts, faces, n = [], [], 0
+    for solid in import_step(path).solids():
+        v, f = solid.tessellate(linear, angular)
+        verts += [(p.X, p.Y, p.Z) for p in v]
+        faces += [tuple(i + n for i in t) for t in f]
+        n = len(verts)
+    if not faces:
+        raise ValueError("no solid geometry")
+    mesh = trimesh.Trimesh(np.array(verts), np.array(faces), process=False)
+    mesh.merge_vertices(digits_vertex=5)
+    mesh.update_faces(mesh.nondegenerate_faces(height=1e-9))
+    mesh.remove_unreferenced_vertices()
+    return mesh
 
 
 # ---------------------------------------------------------------- shapes and overlaps

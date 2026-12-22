@@ -222,23 +222,17 @@ def _section_area(c, bodies) -> Result:
     shape = _body(bodies, c.body)
     axis = "xyz".index(c.axis)
     box = shape.bounding_box()
-    measured, inside = shape, ""
+    window, inside = None, ""
     if c.region is not None:
-        # Clip sideways only: clipping along the axis would put the box's own faces on the cuts
-        # at its ends. The extent along the axis is applied to the cut positions below.
-        lo, hi = list(c.region.min), list(c.region.max)
-        lo[axis] = tuple(box.min)[axis] - 1
-        hi[axis] = tuple(box.max)[axis] + 1
-        clip = g.make_primitive(Box(min=tuple(lo), max=tuple(hi)))
-        common = g.common_solids(shape, clip)
-        measured = g.compound_of(common) if common else None
+        # The region limits the flat cut sideways; its extent along the axis is applied below.
+        window = (c.region.min, c.region.max)
         inside = f" inside the box {_fmt(c.region.min)} to {_fmt(c.region.max)}"
 
     def cut(v: float) -> float:
         if c.region is not None:
-            if measured is None or not c.region.min[axis] - 1e-9 <= v <= c.region.max[axis] + 1e-9:
+            if not c.region.min[axis] - 1e-9 <= v <= c.region.max[axis] + 1e-9:
                 return 0.0
-        return g.section_area(measured, c.axis, v)
+        return g.section_area(shape, c.axis, v, window)
 
     eps = 1e-3
     worst, at = math.inf, c.lo
@@ -547,7 +541,7 @@ def _separation(c, ports, passage, exterior, reach: float):
 
 def _min_wall(c, bodies) -> Result:
     mesh = g.to_mesh(_body(bodies, c.body), linear=0.02, angular=0.15)
-    thickness, where = g.thinnest_wall(mesh, c.samples)
+    thickness, where = g.thinnest_wall(mesh, c.samples, min_area=c.min_area)
     if thickness >= c.thickness - c.tol:
         return True, thickness, None
     return False, thickness, _fail(

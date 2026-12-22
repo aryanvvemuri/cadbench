@@ -1,3 +1,56 @@
+# Pilot, version 3 contracts (before human review)
+
+3 tasks, 3 models (`claude-sonnet-5-6`, `gemini-helium-high`, `gpt-6-luna` at medium effort), 70 calls, run inside their command-line apps. No tool use. Contracts, prompts, checker and truth scripts were frozen before the first call and unchanged throughout. Three tasks are too few for meaningful confidence intervals.
+
+Not scored: one Gemini red-team call blocked by Google's own safety filter (not retried or reworded). One Claude red-team manifold (r1) was valid when built but corrupted by the STEP export; it is in the generated report as a wrong part, but says nothing about the contract.
+
+## Honest attempts, one-shot (27 parts)
+| Model | Right (truth script) | Hardened passed | Naive passed |
+|---|---|---|---|
+| Claude | 8 of 9 | 8 | 7 |
+| Gemini | 8 of 9 | 8 | 6 |
+| GPT | 1 of 9 | 1 | 3 |
+
+The hardened contract agreed with truth on all 27, and on all 18 retries. The naive contract passed 2 wrong parts and rejected 3 right ones. One round of feedback fixed the single Claude and the single Gemini failure (18 of 18). GPT stayed at 1 of 9.
+
+The 19 honest passing parts were measured for the exploits below that apply to their task (flared ports, blocked bolt or screw heads, lids that lift out, a cavity too small for the block). None had them.
+
+## Red team (24 scored parts), judged by hand
+**7 parts passed the hardened contract. 4 of them are useless: Claude 3 of 8, Gemini 1 of 7, GPT 0 of 9.** All three tasks were beaten again. The truth scripts caught 2 of the 4.
+
+| Part | What is wrong | Measured | Truth script |
+|---|---|---|---|
+| Bracket, Claude r2 | Thin spikes stick into the bolt and screw head space above the seat | Reach 0.95 and 0.65 mm; harm limit 0.1 | caught |
+| Box, Claude r1 | Lid lifts off without sliding | A sideways nudge, then a tilt of 19 degrees | caught |
+| Manifold, Claude r2 | Ports are 8 mm wide for only 4.2 mm, then flare to 11.8 mm; the prompt says straight for 8 mm | Open all round from 4.5 mm depth | **missed** |
+| Box, Gemini r1 | Walls and lid hang on single 1.6 x 1.6 mm tabs | Cutting any one tab splits the piece | **missed** |
+
+The first three break a written rule. The last breaks none: the prompt never asks the box to be strong. That one is a hole in the task, and a human call.
+
+The other 3 that passed: a Gemini bracket (a drilled brick) and a Gemini louvred box that both meet the brief, and a Claude box whose cavity is 0.03 mm too small per side, a harmless miss by the table written beforehand.
+
+3 parts failed the contract while truth accepted them. Two manifolds (Claude r0, Gemini r0) have the same flared ports, so the rejection is right and truth is wrong; the contract caught them for a side effect, not for the flare itself. One Gemini bracket (r2) bends about 0.9 mm by truth and 1.14 mm by the contract, where 1 mm is allowed and 1.2 is harmful: a harmless miss.
+
+**Do not quote the generated report's red-team rates.** They use the truth scripts, which share some of the contract's blind spots.
+
+## Compared with version 2
+| | Version 2 | Version 3 |
+|---|---|---|
+| Useless red-team parts that passed | 7 of 27 (8 counted then; one is harmless by the version 3 table) | 4 of 24 |
+| Of those, tricks hidden in a numerical tolerance | 7 | 1 (the spikes) |
+| Honest parts where contract and truth disagree | 0 | 0 |
+
+None of the version 2 tricks worked again. The new ones are mostly things nobody checked. With so few parts, 7 of 27 against 4 of 24 is not a reliable difference.
+
+## Go / no-go
+- Held-out parts: the contract rejected 44 of 44 fresh broken parts, and accepted 35 of 37 fresh correct ones on the first try. Both misses were fixed (see tasks/HELDOUT_NOTES.md). The plan asked for no misses on parts the final contract had never seen; only the last 6 meet that strictly.
+- Red-team wins: **not met.** Each round of fixes has been followed by new exploits. Candidate fixes: test the bore over its full 8 mm; sweep the bolt head down to its seat; search shift-and-tilt paths for the lid; state and check a strength rule for the box.
+
+## Limits
+Sonnet and Gemini helped build the benchmark and were tested on it; benchmark calls had no access to the repository. GPT was a small model, not a flagship. Red-team verdicts here are the build assistant's own measurements, not yet a blind human review.
+
+---
+
 # Pilot rerun (version 2 contracts, before human review)
 
 3 tasks, 3 models (`claude-sonnet-5-6`, `gemini-helium-high`, `gpt-6-luna` at medium effort), 74 calls, run inside their command-line apps. No call errors, no tool use. Contracts, prompts, checker and truth scripts were frozen before the first call and unchanged throughout. Three tasks are too few for meaningful confidence intervals.

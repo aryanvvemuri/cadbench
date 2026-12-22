@@ -138,12 +138,24 @@ def voxels(mesh, lo, hi, h) -> Grid:
     X, Y = np.meshgrid(xs, ys, indexing="ij")
     z0 = min(lo[2], mesh.bounds[0][2]) - 1.0
     o = np.c_[X.ravel(), Y.ravel(), np.full(X.size, z0)]
-    loc, ray, tri = mesh.ray.intersects_location(o, np.tile([0.0, 0, 1], (len(o), 1)), multiple_hits=True)
-    # Signed crossings: entering faces look down (-1), leaving faces look up (+1).
-    sign = np.sign(mesh.face_normals[tri][:, 2])
     delta = np.zeros((X.size, shape[2] + 1), np.int16)
-    k = np.clip(np.ceil((loc[:, 2] - lo[2]) / h - 0.5).astype(int), 0, shape[2])
-    np.add.at(delta, (ray, k), -sign.astype(np.int16))
+    todo, rng = np.arange(X.size), np.random.default_rng(0)
+    for _ in range(6):
+        loc, ray, tri = mesh.ray.intersects_location(o[todo], np.tile([0.0, 0, 1], (len(todo), 1)), multiple_hits=True)
+        # Signed crossings: entering faces look down (-1), leaving faces look up (+1).
+        sign = np.sign(mesh.face_normals[tri][:, 2]).astype(np.int16)
+        k = np.clip(np.ceil((loc[:, 2] - lo[2]) / h - 0.5).astype(int), 0, shape[2])
+        delta[todo] = 0
+        np.add.at(delta, (todo[ray], k), -sign)
+        # A ray that clips a triangle edge can count it twice or not at all. Entries and exits
+        # must balance and never go negative; otherwise shoot that column again, slightly moved.
+        run = np.cumsum(delta[todo], axis=1)
+        todo = todo[(run[:, -1] != 0) | (run.min(axis=1) < 0)]
+        if not len(todo):
+            break
+        o[todo, :2] += rng.uniform(-0.04, 0.04, (len(todo), 2)) * h
+    else:
+        raise RuntimeError(f"{len(todo)} voxel columns could not be resolved")
     inside = np.cumsum(delta, axis=1)[:, :-1] > 0
     return Grid(lo, h, inside.reshape(tuple(shape)))
 

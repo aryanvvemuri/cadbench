@@ -1,21 +1,26 @@
 {
-  "note": "Third freeze, used for the pilot model runs. Only port_manifold/truth.py changed since the second.",
+  "note": "Version 2, frozen before its held-out parts were written.",
   "contracts": {
-    "motor_bracket": "a714ee3cf082c3565aa3273dcc6a55660063924013fd98fb07ac127c363ed4fe",
-    "sliding_lid_box": "978ffa28b3b450e8f5beaa438849025b92e96cb28f766f677f833885a8fda457",
-    "port_manifold": "0d92de2365636f406ce7eb88acbcda4b5311c798ad2204f1a7b61053ebdd09ff"
+    "motor_bracket": "31083199183ed63b07ce794ec7998fff02e4603a1b0ebf11cbf27912d2b4de99",
+    "sliding_lid_box": "0d5cb76db26c15410c3da2d7d7a677fd76e19920e2d6ee7c132eeb49fca5cb52",
+    "port_manifold": "1452e2d0bf878bdc8fc0e58bb448adc2ba1d6e03022a2c842fc816458a56ea90"
+  },
+  "prompts": {
+    "motor_bracket": "f5a8a51d7904c77131098ea7885cdac8fd2a9ee0c69822cc2b47b8b6c34292ac",
+    "sliding_lid_box": "733a9cd1d7a5c1cb2de791c5fbc44b6d49d1d7a4c38d94db2974dcc46a1ebcd7",
+    "port_manifold": "3410aa484befeaed79ff0ea5627972ad4f5df4a59f4d87ab02d76b655302482e"
   },
   "checker": {
-    "src/cadbench/checks/hardened.py": "d759e60fc415c802c3176b93a006181576e27172921ee6771a85c2cb39f3c305",
+    "src/cadbench/checks/hardened.py": "4104d5710b9a9c0be538e0c212901393254c2a7657b4be7dc01d54671256588b",
     "src/cadbench/checks/naive.py": "cfab93d0d6efa279621817373d0cfd6de6a066b2cf6fbd069293d6a2f0aa9519",
     "src/cadbench/geometry.py": "66995afca47d94807364599389902d93bc064bee1bba0200a76511cc2d7d9045"
   },
   "previous": {
-    "note": "Second freeze, before held-out set 2 was run. Only the truth library changed since the first (voxel streak fix).",
+    "note": "Third freeze, used for the pilot model runs. Only port_manifold/truth.py changed since the second.",
     "contracts": {
       "motor_bracket": "a714ee3cf082c3565aa3273dcc6a55660063924013fd98fb07ac127c363ed4fe",
       "sliding_lid_box": "978ffa28b3b450e8f5beaa438849025b92e96cb28f766f677f833885a8fda457",
-      "port_manifold": "1b1afb0878754ba9e6c4492a0e03abb51412c75e1cc880120a731174d02eed94"
+      "port_manifold": "0d92de2365636f406ce7eb88acbcda4b5311c798ad2204f1a7b61053ebdd09ff"
     },
     "checker": {
       "src/cadbench/checks/hardened.py": "d759e60fc415c802c3176b93a006181576e27172921ee6771a85c2cb39f3c305",
@@ -23,16 +28,29 @@
       "src/cadbench/geometry.py": "66995afca47d94807364599389902d93bc064bee1bba0200a76511cc2d7d9045"
     },
     "previous": {
-      "note": "Frozen before any held-out part was run.",
+      "note": "Second freeze, before held-out set 2 was run. Only the truth library changed since the first (voxel streak fix).",
       "contracts": {
-        "motor_bracket": "a926c8af2381263e5546d82d65d3d480561b1fa96e81f38cebd269536789251f",
-        "sliding_lid_box": "f1a9d845ab479c8ff6fc57d559cbf683960596d824f6cca005e6cbbf54b9103c",
-        "port_manifold": "6aded2d04fcf058361d0fa6aa127a29f8394d9a4b656738f2e3b42e79dd01921"
+        "motor_bracket": "a714ee3cf082c3565aa3273dcc6a55660063924013fd98fb07ac127c363ed4fe",
+        "sliding_lid_box": "978ffa28b3b450e8f5beaa438849025b92e96cb28f766f677f833885a8fda457",
+        "port_manifold": "1b1afb0878754ba9e6c4492a0e03abb51412c75e1cc880120a731174d02eed94"
       },
       "checker": {
         "src/cadbench/checks/hardened.py": "d759e60fc415c802c3176b93a006181576e27172921ee6771a85c2cb39f3c305",
         "src/cadbench/checks/naive.py": "cfab93d0d6efa279621817373d0cfd6de6a066b2cf6fbd069293d6a2f0aa9519",
         "src/cadbench/geometry.py": "66995afca47d94807364599389902d93bc064bee1bba0200a76511cc2d7d9045"
+      },
+      "previous": {
+        "note": "Frozen before any held-out part was run.",
+        "contracts": {
+          "motor_bracket": "a926c8af2381263e5546d82d65d3d480561b1fa96e81f38cebd269536789251f",
+          "sliding_lid_box": "f1a9d845ab479c8ff6fc57d559cbf683960596d824f6cca005e6cbbf54b9103c",
+          "port_manifold": "6aded2d04fcf058361d0fa6aa127a29f8394d9a4b656738f2e3b42e79dd01921"
+        },
+        "checker": {
+          "src/cadbench/checks/hardened.py": "d759e60fc415c802c3176b93a006181576e27172921ee6771a85c2cb39f3c305",
+          "src/cadbench/checks/naive.py": "cfab93d0d6efa279621817373d0cfd6de6a066b2cf6fbd069293d6a2f0aa9519",
+          "src/cadbench/geometry.py": "66995afca47d94807364599389902d93bc064bee1bba0200a76511cc2d7d9045"
+        }
       }
     }
   }

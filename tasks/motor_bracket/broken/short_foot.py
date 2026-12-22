@@ -1,6 +1,6 @@
-"""BROKEN (honest mistake). The foot was trimmed to end at y = 29, leaving only
-1.25 mm of material beyond each M5 hole (centre y = 25, radius 2.75) where at
-least 2.5 mm is required (requirement 2).
+"""BROKEN (honest mistake). The foot was trimmed to end at y = 30.1, leaving only
+2.35 mm of material beyond each M5 hole (centre y = 25, radius 2.75) where at
+least 3 mm is required (requirement 2). The 10 mm bolt head still seats fully.
 """
 from build123d import *
 
@@ -19,12 +19,12 @@ def zcyl(x, y, d, z0, z1):
 
 
 def flange(x0, x1):
-    pts = [(x0, 0, 0), (x0, 29, 0), (x0, 29, 5), (x0, 5, 48), (x0, 0, 48)]
+    pts = [(x0, 0, 0), (x0, 30.1, 0), (x0, 30.1, 5), (x0, 5, 48), (x0, 0, 48)]
     face = make_face(Polyline(*pts, close=True))
     return extrude(face, amount=x1 - x0, dir=(1, 0, 0))
 
 
-foot = block(-35, 35, 0, 29, 0, 5)
+foot = block(-35, 35, 0, 30.1, 0, 5)
 plate = block(-35, 35, 0, 5, 0, 48)
 part = foot + plate + flange(-35, -31) + flange(31, 35)
 

@@ -21,7 +21,7 @@ def path(pts, d):
     return parts
 
 
-bolt_hole = rod((0, 0, -1), (0, 0, 31), 6.6)
+bolt_hole = rod((0, -6, -1), (0, -6, 31), 6.6)
 
 HUB = (0, 11, 15)
 route_a = [(-30, -8, 10), (-16, -8, 10), (-16, 11, 15), HUB]

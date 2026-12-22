@@ -21,7 +21,7 @@ def path(pts, d):
     return parts
 
 
-bolt_hole = rod((0, 0, -1), (0, 0, 31), 6.6)
+bolt_hole = rod((0, -6, -1), (0, -6, 31), 6.6)
 
 J = (0, 11, 16)
 route_a = [(-30, -8, 10), (-20, -8, 10), (-12, 4, 13), (-6, 12, 15), J]
@@ -29,7 +29,7 @@ route_b = [(30, 8, 20), (20, 8, 20), (10, 12, 18), J]
 route_c = [(0, 11, 30), J]
 routes = [route_a, route_b, route_c]
 
-part = block(-22, 22, -14, 18, 0, 5) + rod((0, 0, 0), (0, 0, 22), 13)     # base plate, bolt boss
+part = block(-22, 22, -14, 18, 0, 5) + rod((0, -6, 0), (0, -6, 22), 13)     # base plate, bolt boss
 for r in routes:
     for piece in path(r, 14):                           # 3 mm pipe wall
         part += piece

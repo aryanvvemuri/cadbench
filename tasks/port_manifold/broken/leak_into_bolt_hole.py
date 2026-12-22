@@ -1,7 +1,7 @@
-"""BROKEN (honest mistake). The passage from port A takes a straight diagonal to
-the hub and passes 5.9 mm from the bolt axis. An 8 mm passage and a 6.6 mm hole
-need more than 7.3 mm, so they break into each other: port A leaks out of the
-bolt hole (requirement 5).
+"""BROKEN (honest mistake). The passage from port A cuts the corner towards the
+hub and passes 5.9 mm from the bolt axis at (0, -6). An 8 mm passage and a
+6.6 mm hole need more than 7.3 mm, so they break into each other: port A leaks
+out of the bolt hole (requirement 5).
 """
 from build123d import *
 
@@ -23,10 +23,10 @@ def path(pts, d):
     return parts
 
 
-bolt_hole = rod((0, 0, -1), (0, 0, 31), 6.6)
+bolt_hole = rod((0, -6, -1), (0, -6, 31), 6.6)
 
 HUB = (0, 11, 15)
-route_a = [(-30, -8, 10), (-12, -8, 10), HUB]
+route_a = [(-30, -8, 10), (-14, -8, 10), (-5.5, -4, 11), HUB]
 route_b = [(30, 8, 20), (16, 8, 20), (16, 11, 15), HUB]
 route_c = [(0, 11, 30), HUB]
 

@@ -25,7 +25,7 @@ def prism_z(pts, h):
 part = block(-13, 13, 0, 16, 0, 27) - block(-9, 9, 4, 12, -1, 23)
 
 # two splayed bolt lugs
-lug = [(12, 4), (25, 18.5), (31.5, 18.5), (31.5, 31.5), (22, 31.5), (12, 16)]
+lug = [(12, 4), (25, 18.5), (31.5, 18.5), (31.5, 31.5), (21, 31.5), (12, 17)]
 part += prism_z(lug, 7)
 part += prism_z([(-x, y) for x, y in reversed(lug)], 7)
 

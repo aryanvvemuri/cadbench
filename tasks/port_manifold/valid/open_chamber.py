@@ -21,9 +21,10 @@ def path(pts, d):
     return parts
 
 
-bolt_hole = rod((0, 0, -1), (0, 0, 31), 6.6)
+bolt_hole = rod((0, -6, -1), (0, -6, 31), 6.6)
 
-boss = rod((0, 0, 0), (0, 0, 30), 13)                   # wall round the bolt hole
+# wall round the bolt hole, joined to the -y chamber wall so no narrow crevice is left
+boss = rod((0, -6, 0), (0, -6, 30), 13) + block(-6.5, 6.5, -16, -6, 0, 30)
 chamber = block(-19, 19, -14.5, 14.5, 5, 21.5) - boss
 
 part = block(-30, 30, -19.5, 19.5, 0, 30) - bolt_hole - chamber

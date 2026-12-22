@@ -60,9 +60,9 @@ def judge(steps):
             q = t.box([min(20 * sx, 41 * sx), min(10 * sy, 26 * sy), 0], [max(20 * sx, 41 * sx), max(10 * sy, 26 * sy), 0.1])
             foot = t.hit(box.man, q) / 0.1
             v.need(foot >= 19, f"box does not stand on corner {'-+'[sx > 0]}x {'-+'[sy > 0]}y ({foot:.0f} mm^2)")
-    ball = escape_ball(both)
+    ball = escape_ball([box.mesh, lid.mesh])
     v.m["escape_ball_mm"] = ball
-    v.need(ball < 3.4, f"a {ball:.1f} mm ball can get out of the closed box")
+    v.need(ball < 3.2, f"a {ball:.1f} mm ball can get out of the closed box")
 
     lo, hi = lid.mesh.bounds
     mid = (lo[2] + hi[2]) / 2
@@ -115,11 +115,15 @@ def judge(steps):
     return TruthVerdict(ok=not v.reasons, reasons=v.reasons, measurements=v.m)
 
 
-def escape_ball(both, h=0.3) -> float:
+def escape_ball(meshes, h=0.2) -> float:
     """Largest ball that can travel from the block's space to the outside, closed."""
     lo, hi = np.array([-46.0, -31, -6]), np.array([46.0, 31, 36])
-    g = t.voxels(both, lo, hi, h)
-    room = 2 * (t.ndi.distance_transform_edt(~g.solid) - 0.5) * h
+    # One mesh at a time: rays lose a crossing where box and lid touch.
+    grids = [t.voxels(m, lo, hi, h) for m in meshes]
+    g = grids[0]
+    # Voxel centres put the nearest wall 0 to 0.5 voxel too far away; 0.25 is the middle.
+    # Checked on a 3.5 mm channel: reads within 0.1 mm.
+    room = 2 * (t.ndi.distance_transform_edt(~np.any([x.solid for x in grids], axis=0)) - 0.25) * h
     a, b = g.index(LO), g.index(HI)
     small, big = 0.0, 8.0
     while big - small > 0.1:

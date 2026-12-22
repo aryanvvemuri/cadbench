@@ -43,7 +43,7 @@ def judge(steps):
         v.need(fill > 0.97, f"port {name}: sealing face only {fill:.0%} backed by material")
         d = (P - c) @ n
         rad = np.linalg.norm(P - c - d[..., None] * n, axis=-1)
-        blocked |= (d > 0) & (d < 1) & (rad < 7.4)  # screw a fitting over the port
+        blocked |= (d > 0) & (rad < 7.4)  # screw a fitting over the port
 
     void, _ = ndi.label(~blocked)
     outside = void[0, 0, 0]
@@ -52,6 +52,15 @@ def judge(steps):
     v.need(len(set(at.values())) == 1, f"ports not all connected (regions {at})")
     leaks = [k for k, i in at.items() if i == outside]
     v.need(not leaks, f"leaks to the outside or the bolt hole (from {', '.join(leaks)})")
+    if not leaks and all(at.values()):
+        # Shortest way through the material from a passage to the outside or the bolt hole, in any
+        # direction. Catches thin corners that have no parallel faces. Reads up to one voxel high.
+        gap = ndi.distance_transform_edt(void != outside).astype(np.float32) * h
+        wet = np.isin(void, list(at.values()))
+        v.m["passage_to_outside_mm"] = near = float(gap[wet].min())
+        if near < 2.3:
+            i = np.argwhere(wet & (gap <= near + 1e-4))[0]
+            v.need(False, f"only about {near:.1f} mm between a passage and the outside near {(g.lo + (i + 0.5) * h).round(1).tolist()}")
     size = np.bincount(void.ravel())
     pockets = [i for i in range(1, len(size)) if i != outside and i not in at.values() and size[i] * h**3 > 1]
     v.need(not pockets, f"{len(pockets)} sealed pocket(s)")

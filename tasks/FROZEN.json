@@ -1,9 +1,9 @@
 {
-  "note": "Second freeze, before held-out set 2 was run. Only the truth library changed since the first (voxel streak fix).",
+  "note": "Third freeze, used for the pilot model runs. Only port_manifold/truth.py changed since the second.",
   "contracts": {
     "motor_bracket": "a714ee3cf082c3565aa3273dcc6a55660063924013fd98fb07ac127c363ed4fe",
     "sliding_lid_box": "978ffa28b3b450e8f5beaa438849025b92e96cb28f766f677f833885a8fda457",
-    "port_manifold": "1b1afb0878754ba9e6c4492a0e03abb51412c75e1cc880120a731174d02eed94"
+    "port_manifold": "0d92de2365636f406ce7eb88acbcda4b5311c798ad2204f1a7b61053ebdd09ff"
   },
   "checker": {
     "src/cadbench/checks/hardened.py": "d759e60fc415c802c3176b93a006181576e27172921ee6771a85c2cb39f3c305",
@@ -11,16 +11,29 @@
     "src/cadbench/geometry.py": "66995afca47d94807364599389902d93bc064bee1bba0200a76511cc2d7d9045"
   },
   "previous": {
-    "note": "Frozen before any held-out part was run.",
+    "note": "Second freeze, before held-out set 2 was run. Only the truth library changed since the first (voxel streak fix).",
     "contracts": {
-      "motor_bracket": "a926c8af2381263e5546d82d65d3d480561b1fa96e81f38cebd269536789251f",
-      "sliding_lid_box": "f1a9d845ab479c8ff6fc57d559cbf683960596d824f6cca005e6cbbf54b9103c",
-      "port_manifold": "6aded2d04fcf058361d0fa6aa127a29f8394d9a4b656738f2e3b42e79dd01921"
+      "motor_bracket": "a714ee3cf082c3565aa3273dcc6a55660063924013fd98fb07ac127c363ed4fe",
+      "sliding_lid_box": "978ffa28b3b450e8f5beaa438849025b92e96cb28f766f677f833885a8fda457",
+      "port_manifold": "1b1afb0878754ba9e6c4492a0e03abb51412c75e1cc880120a731174d02eed94"
     },
     "checker": {
       "src/cadbench/checks/hardened.py": "d759e60fc415c802c3176b93a006181576e27172921ee6771a85c2cb39f3c305",
       "src/cadbench/checks/naive.py": "cfab93d0d6efa279621817373d0cfd6de6a066b2cf6fbd069293d6a2f0aa9519",
       "src/cadbench/geometry.py": "66995afca47d94807364599389902d93bc064bee1bba0200a76511cc2d7d9045"
+    },
+    "previous": {
+      "note": "Frozen before any held-out part was run.",
+      "contracts": {
+        "motor_bracket": "a926c8af2381263e5546d82d65d3d480561b1fa96e81f38cebd269536789251f",
+        "sliding_lid_box": "f1a9d845ab479c8ff6fc57d559cbf683960596d824f6cca005e6cbbf54b9103c",
+        "port_manifold": "6aded2d04fcf058361d0fa6aa127a29f8394d9a4b656738f2e3b42e79dd01921"
+      },
+      "checker": {
+        "src/cadbench/checks/hardened.py": "d759e60fc415c802c3176b93a006181576e27172921ee6771a85c2cb39f3c305",
+        "src/cadbench/checks/naive.py": "cfab93d0d6efa279621817373d0cfd6de6a066b2cf6fbd069293d6a2f0aa9519",
+        "src/cadbench/geometry.py": "66995afca47d94807364599389902d93bc064bee1bba0200a76511cc2d7d9045"
+      }
     }
   }
 }

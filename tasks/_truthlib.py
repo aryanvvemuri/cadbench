@@ -40,7 +40,7 @@ def load(path: str) -> Body:
 
     Meshing can leave cracks in a sound solid at one tolerance and not at a finer one, so an open
     mesh is tried again before the part is blamed."""
-    for linear, angular in ((0.03, 0.15), (0.01, 0.1), (0.005, 0.1)):
+    for linear, angular in ((0.03, 0.15), (0.02, 0.15), (0.01, 0.1), (0.005, 0.1), (0.003, 0.05)):
         mesh = _tessellate(path, linear, angular)
         if mesh.is_watertight:
             break

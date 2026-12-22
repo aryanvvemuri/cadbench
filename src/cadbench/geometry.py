@@ -37,8 +37,8 @@ class GeometryError(RuntimeError):
     """The kernel could not answer. Callers must treat this as a failed check."""
 
 
-class NotWatertight(GeometryError):
-    """Meshing left open or non-manifold edges."""
+class MeshingError(GeometryError):
+    """Triangulation failed or left open edges at this tolerance; a finer one may work."""
 
 
 # ---------------------------------------------------------------- small kernel helpers
@@ -301,19 +301,18 @@ def translated(shape: Shape, offset: Vec) -> Shape:
 def to_mesh(shape: Shape, linear: float = 0.05, angular: float = 0.2) -> trimesh.Trimesh:
     """Watertight, outward-oriented triangle mesh with merged vertices.
 
-    The kernel sometimes leaves cracks between faces of a sound solid at one tolerance but not at
-    a finer one, so an open mesh is retried finer before it is reported.
+    The kernel sometimes fails on a face, or leaves cracks between faces, of a sound solid at one
+    tolerance but not at another, so other tolerances are tried before the part is blamed.
     """
-    try:
-        return _mesh(shape, linear, angular)
-    except NotWatertight:
-        for finer in (0.01, 0.005):
-            if finer < linear:
-                try:
-                    return _mesh(shape, finer, 0.1)
-                except NotWatertight:
-                    pass
-        raise
+    first = None
+    for lin, ang in ((linear, angular), (0.02, 0.15), (0.01, 0.1), (0.005, 0.1), (0.003, 0.05)):
+        if lin > linear:
+            continue
+        try:
+            return _mesh(shape, lin, ang)
+        except MeshingError as exc:
+            first = first or exc
+    raise first
 
 
 def _mesh(shape: Shape, linear: float, angular: float) -> trimesh.Trimesh:
@@ -326,7 +325,7 @@ def _mesh(shape: Shape, linear: float, angular: float) -> trimesh.Trimesh:
         loc = TopLoc_Location()
         tri = BRep_Tool.Triangulation_s(face, loc)
         if tri is None:
-            raise GeometryError("a face could not be triangulated")
+            raise MeshingError("a face could not be triangulated")
         trsf = loc.Transformation()
         base = len(vertices)
         for i in range(1, tri.NbNodes() + 1):
@@ -340,7 +339,7 @@ def _mesh(shape: Shape, linear: float, angular: float) -> trimesh.Trimesh:
                 b, c = c, b
             faces.append((base + a - 1, base + b - 1, base + c - 1))
     if not faces:
-        raise GeometryError("meshing produced no triangles")
+        raise MeshingError("meshing produced no triangles")
     v = np.array(vertices, float)
     f = np.array(faces, np.int64)
     # Weld nodes closer than 1e-5 (shared edges are discretised once per face).
@@ -352,9 +351,9 @@ def _mesh(shape: Shape, linear: float, angular: float) -> trimesh.Trimesh:
     f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
     mesh = trimesh.Trimesh(v, f, process=False)
     if not mesh.is_watertight or not mesh.is_winding_consistent:
-        raise NotWatertight("mesh is not watertight (open or non-manifold edges)")
+        raise MeshingError("mesh is not watertight (open or non-manifold edges)")
     if not mesh.volume > 0:
-        raise GeometryError("mesh is inside-out")
+        raise MeshingError("mesh is inside-out")
     return mesh
 
 

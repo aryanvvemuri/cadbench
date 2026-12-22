@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from build123d import (
-    Box, Compound, Cylinder, Plane, Pos, Solid, Sphere, Torus, Vector, export_step,
+    Box, Compound, Cylinder, Plane, Pos, Solid, Sphere, Torus, Vector, export_brep, export_step,
 )
 
 from cadbench import geometry as g
@@ -20,6 +20,12 @@ def test_load_step_roundtrip_and_errors(tmp_path):
         g.load_step(bad)
     with pytest.raises(ValueError):
         g.load_step(tmp_path / "missing.step")
+
+
+def test_load_brep_roundtrip(tmp_path):
+    path = tmp_path / "a.brep"
+    export_brep(Box(2, 3, 4), str(path))
+    assert g.load_step(path).volume == pytest.approx(24)
 
 
 @pytest.mark.parametrize(

@@ -77,10 +77,13 @@ class TruthVerdict(Strict):
 
 
 class ExecutionResult(Strict):
-    """What the sandbox returns. `bodies` maps body name to an exported STEP path."""
+    """What the sandbox returns. `bodies` maps body name to an exported STEP or BREP path.
+
+    error_kind == "export" means our export failed, not the model.
+    """
 
     ok: bool
-    error_kind: Literal["none", "timeout", "crash", "exception", "bad_result", "too_large"] = "none"
+    error_kind: Literal["none", "timeout", "crash", "exception", "bad_result", "too_large", "export"] = "none"
     error: str = ""
     bodies: dict[str, str] = {}
     stdout: str = ""

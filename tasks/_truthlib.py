@@ -7,11 +7,12 @@ the CAD kernel. Resolution limits are stated where they matter.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import manifold3d as m3
 import numpy as np
 import trimesh
-from build123d import import_step
+from build123d import import_brep, import_step
 from scipy import ndimage as ndi
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, maximum_flow
@@ -63,8 +64,9 @@ def load(path: str) -> Body:
 
 
 def _tessellate(path: str, linear: float, angular: float) -> trimesh.Trimesh:
+    reader = import_brep if Path(path).suffix.lower() == ".brep" else import_step
     verts, faces, n = [], [], 0
-    for solid in import_step(path).solids():
+    for solid in reader(path).solids():
         v, f = solid.tessellate(linear, angular)
         verts += [(p.X, p.Y, p.Z) for p in v]
         faces += [tuple(i + n for i in t) for t in f]

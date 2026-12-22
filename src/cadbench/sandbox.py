@@ -1,4 +1,4 @@
-"""Run untrusted build123d code and export its bodies as STEP. Interface fixed.
+"""Run untrusted build123d code and export its bodies as STEP (or BREP). Interface fixed.
 
 The code runs under macOS sandbox-exec with a deny-by-default profile. Nothing the child
 says is trusted: success means exit code 0 plus the expected regular files.
@@ -26,6 +26,7 @@ SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 CHILD = Path(__file__).resolve().with_name("_sandbox_child.py")
 MAX_STEP_BYTES = 50 * 1024 * 1024
 MAX_STREAM_BYTES = 20 * 1024
+SUFFIXES = (".step", ".brep")
 
 
 class SandboxUnavailable(RuntimeError):
@@ -181,38 +182,46 @@ def _read_message(dir_fd: int) -> str:
 
 
 def _collect(dir_fd: int, bodies: list[str], out_dir: Path) -> tuple[str, str, dict[str, str]]:
-    """Copy the expected STEP files out. Returns (error_kind, error, paths)."""
-    opened: dict[str, int] = {}
+    """Copy the expected STEP or BREP files out. Returns (error_kind, error, paths)."""
+    opened: dict[str, tuple[str, int]] = {}
     try:
         for body in bodies:
-            found = _open_regular(f"{body}.step", dir_fd)
+            found = None
+            for suffix in SUFFIXES:
+                entry = _open_regular(f"{body}{suffix}", dir_fd)
+                if entry is not None:
+                    found = (suffix, *entry)
+                    break
             if found is None:
                 return "bad_result", f"no regular file was exported for body {body!r}", {}
-            opened[body], size = found
+            suffix, fd, size = found
+            opened[body] = (suffix, fd)
             if size > MAX_STEP_BYTES:
-                return "too_large", f"STEP for body {body!r} exceeds {MAX_STEP_BYTES} bytes", {}
+                return "too_large", f"export for body {body!r} exceeds {MAX_STEP_BYTES} bytes", {}
             if size == 0:
-                return "bad_result", f"STEP for body {body!r} is empty", {}
+                return "bad_result", f"export for body {body!r} is empty", {}
         paths = {}
         for body in bodies:
-            target = out_dir / f"{body}.step"
-            with os.fdopen(opened.pop(body), "rb") as src, open(target, "xb") as dst:
+            suffix, fd = opened.pop(body)
+            target = out_dir / f"{body}{suffix}"
+            with os.fdopen(fd, "rb") as src, open(target, "xb") as dst:
                 shutil.copyfileobj(src, dst)
             paths[body] = str(target)
         return "none", "", paths
     finally:
-        for fd in opened.values():
+        for _, fd in opened.values():
             os.close(fd)
 
 
 def _too_large(dir_fd: int, bodies: list[str]) -> bool:
     for body in bodies:
-        try:
-            info = os.stat(f"{body}.step", dir_fd=dir_fd, follow_symlinks=False)
-        except OSError:
-            continue
-        if stat.S_ISREG(info.st_mode) and info.st_size > MAX_STEP_BYTES:
-            return True
+        for suffix in SUFFIXES:
+            try:
+                info = os.stat(f"{body}{suffix}", dir_fd=dir_fd, follow_symlinks=False)
+            except OSError:
+                continue
+            if stat.S_ISREG(info.st_mode) and info.st_size > MAX_STEP_BYTES:
+                return True
     return False
 
 
@@ -220,7 +229,8 @@ def run_code(code: str, bodies: list[str], out_dir: Path, timeout_sec: float = 6
     """Execute `code` in an isolated child process and export the shapes it assigns to `result`.
 
     `result` is one shape when bodies == ["part"], else a dict with exactly the names in `bodies`.
-    Exports out_dir/<body>.step. Never raises for anything the code does.
+    Exports out_dir/<body>.step, or .brep when STEP does not come back as built.
+    Never raises for anything the code does.
     Raises SandboxUnavailable, before running anything, if sandbox-exec cannot be used.
     """
     if not bodies or len(set(bodies)) != len(bodies) or not all(b.isidentifier() for b in bodies):
@@ -230,7 +240,8 @@ def run_code(code: str, bodies: list[str], out_dir: Path, timeout_sec: float = 6
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     for body in bodies:  # a stale export must never pass for this run's
-        (out_dir / f"{body}.step").unlink(missing_ok=True)
+        for suffix in SUFFIXES:
+            (out_dir / f"{body}{suffix}").unlink(missing_ok=True)
 
     work = Path(tempfile.mkdtemp(prefix="cadbench-")).resolve()
     # Held from before the child starts, so it cannot redirect us by replacing the directory.
@@ -264,6 +275,8 @@ def run_code(code: str, bodies: list[str], out_dir: Path, timeout_sec: float = 6
             kind, error = "exception", _read_message(dir_fd) or "the code raised an exception"
         elif status == 4:
             kind, error = "bad_result", _read_message(dir_fd) or "`result` was not usable"
+        elif status == 5:
+            kind, error = "export", _read_message(dir_fd) or "export round-trip failed"
         elif status != 0:
             kind, error = "crash", f"process exited with status {status}"
         else:

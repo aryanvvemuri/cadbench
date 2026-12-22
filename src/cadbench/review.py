@@ -73,10 +73,11 @@ def _resolve_step_path(raw_path: str, rec_dir: Path, body_name: str) -> Path:
         return rel_to_record
     if candidate.exists():
         return candidate
-    fallback = rec_dir / f"{body_name}.step"
-    if fallback.exists():
-        return fallback
-    raise FileNotFoundError(f"STEP file not found for body {body_name!r}: {raw_path}")
+    for suffix in (".step", ".brep"):
+        fallback = rec_dir / f"{body_name}{suffix}"
+        if fallback.exists():
+            return fallback
+    raise FileNotFoundError(f"STEP or BREP file not found for body {body_name!r}: {raw_path}")
 
 
 def _read_task_texts(tasks_root: Path, task: str) -> tuple[str, str]:
@@ -91,9 +92,10 @@ def _read_task_texts(tasks_root: Path, task: str) -> tuple[str, str]:
 
 
 def _export_body_mesh(step_path: Path, stl_path: Path) -> dict[str, Any]:
-    from build123d import export_stl, import_step
+    from build123d import export_stl, import_brep, import_step
 
-    shape = import_step(step_path)
+    reader = import_brep if step_path.suffix.lower() == ".brep" else import_step
+    shape = reader(step_path)
     bb = shape.bounding_box()
     volume = float(shape.compute_volume())
     diag = float(bb.diagonal)

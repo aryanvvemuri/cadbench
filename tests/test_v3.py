@@ -239,3 +239,17 @@ def test_grazing_passages_are_not_narrow():
     part = runpy.run_path(str(task / "heldout_g/valid/spline_pipes_into_bore.py"))["result"]
     check = next(c for c in load_contracts("port_manifold")[1].checks if c.name == "passages")
     ok(check.model_dump(), part=part)
+
+
+def test_truthlib_loads_brep(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from build123d import export_brep
+
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "tasks"))
+    import _truthlib
+
+    path = tmp_path / "part.brep"
+    export_brep(Box(2, 3, 4), str(path))
+    body = _truthlib.load(str(path))
+    assert body.pieces == 1 and body.mesh.volume == pytest.approx(24)

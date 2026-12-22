@@ -232,3 +232,12 @@ def test_reply_without_code_is_an_execution_failure(tmp_path):
     fakes = Fakes()
     s = go(tmp_path, fakes, rounds=1, ask=lambda provider, prompt, model=None: Reply("no idea, sorry!", "m"))
     assert s.records[0].execution.error_kind == "bad_result" and not s.errors and fakes.graded == 0
+
+
+def test_export_error_is_listed_not_graded_and_stops_chain(tmp_path):
+    fakes = Fakes()
+    s = go(tmp_path, fakes, run_code=lambda code, bodies, out_dir, timeout_sec=60:
+           ExecutionResult(ok=False, error_kind="export", error="round-trip mismatch"))
+    rid = "t1__claude__feedback__a1__r0"
+    assert s.errors[rid] == "export: round-trip mismatch"
+    assert len(s.records) == 1 and fakes.graded == 0 and len(fakes.prompts) == 1

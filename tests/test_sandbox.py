@@ -17,6 +17,27 @@ from cadbench.sandbox import SandboxUnavailable, run_code
 ROOT = Path(__file__).resolve().parents[1]
 SECRET = ROOT / "tasks" / "motor_bracket" / "prompt.md"
 GOOD = "from build123d import *\nresult = Box(10, 20, 30)\n"
+SPHERE_PATCH = (
+    "from build123d import *\n"
+    "def tube(p, q, r):\n"
+    "    p, q = Vector(*p), Vector(*q)\n"
+    "    return Solid.make_cylinder(r, (q - p).length, Plane(origin=p, z_dir=q - p))\n"
+    "a, b, j = (-18, -8, 10), (18, 8, 20), (0, 11, 14)\n"
+    "part = Solid.make_box(60, 40, 30, Plane(origin=(-30, -20, 0)))\n"
+    "for c in (tube((-31, -8, 10), a, 4), tube((31, 8, 20), b, 4), tube((0, 11, 31), j, 4),\n"
+    "          Pos(*a) * Sphere(4.2), Pos(*b) * Sphere(4.2), Pos(*j) * Sphere(4.2),\n"
+    "          tube(a, j, 3.6), tube(b, j, 3.6), tube((0, -6, -1), (0, -6, 31), 3.3)):\n"
+    "    part = part - c\n"
+    "result = part.solids()[0]\n"
+)
+SABOTAGE = (
+    "import build123d as b3d\n"
+    "from build123d import *\n"
+    "real_step, real_brep = b3d.export_step, b3d.export_brep\n"
+    "b3d.export_step = lambda shape, path: real_step(Box(1, 1, 1), path)\n"
+    "b3d.export_brep = lambda shape, path: real_brep(Box(1, 1, 1), path)\n"
+    "result = Box(10, 20, 30)\n"
+)
 
 
 @pytest.fixture(scope="module")
@@ -28,6 +49,9 @@ def results(tmp_path_factory):
     stale = base / "stale" / "part.step"
     stale.parent.mkdir()
     stale.write_text("old export")
+    stale_brep = base / "stale_brep" / "part.brep"
+    stale_brep.parent.mkdir()
+    stale_brep.write_text("old export")
     # A non-Apple process whose environment holds a marker, to probe for leaks.
     bystander = subprocess.Popen(
         [sys.executable, "-c", "import time; time.sleep(120)"], env={"SECRET_MARK": "s3cret-mark"}
@@ -80,6 +104,10 @@ def results(tmp_path_factory):
         "fifo": ("import os\nos.mkfifo('part.step')\nos._exit(0)\n", one),
         "no_files": ("import os\nos._exit(0)\n", one),
         "stale": ("import os\nos._exit(0)\n", one, 60.0, stale.parent),
+        "stale_brep": ("import os\nos._exit(0)\n", one, 60.0, stale_brep.parent),
+        "brep_fallback": (SPHERE_PATCH, one),
+        "export_fault": (SABOTAGE, one),
+        "step_writer_fails": ("import build123d as b3d\nb3d.export_step = lambda shape, path: False\n" + GOOD, one),
         "too_large": ("import os\nwith open('part.step', 'wb') as f:\n"
                       "    f.write(bytes(50 * 1024 * 1024 + 1))\nos._exit(0)\n", one),
         "chatty": ("import sys\nprint('o' * 100_000)\nprint('e' * 100_000, file=sys.stderr)\n" + GOOD, one),
@@ -115,7 +143,34 @@ def test_one_body(results):
     assert r.ok and r.error_kind == "none" and r.exit_code == 0, r
     assert r.stdout == "hello\n"
     assert list(r.bodies) == ["part"] and r.bodies["part"] == str(results["_base"] / "good" / "part.step")
+    assert not (results["_base"] / "good" / "part.brep").exists()
     step_is_solid(r.bodies["part"], 6000)
+
+
+def test_step_corruption_falls_back_to_brep(results):
+    from build123d import import_brep
+
+    r = results["brep_fallback"]
+    assert r.ok and r.error_kind == "none" and r.exit_code == 0, r
+    out = results["_base"] / "brep_fallback"
+    assert r.bodies == {"part": str(out / "part.brep")}
+    assert not (out / "part.step").exists()
+    shape = import_brep(r.bodies["part"])
+    assert shape.is_valid
+    assert len(shape.solids()) == 1
+    assert shape.solids()[0].volume == pytest.approx(67182.6, abs=1.0)
+
+
+def test_failing_step_writer_is_not_blamed_on_the_code(results):
+    r = results["step_writer_fails"]
+    assert r.ok and list(r.bodies) == ["part"] and r.bodies["part"].endswith("part.brep"), r
+
+
+def test_export_fault(results):
+    r = results["export_fault"]
+    assert not r.ok and r.error_kind == "export" and r.exit_code == 5 and not r.bodies, r
+    out = results["_base"] / "export_fault"
+    assert not (out / "part.step").exists() and not (out / "part.brep").exists()
 
 
 def test_two_bodies(results):
@@ -169,12 +224,14 @@ def test_syntax_error_and_system_exit(results):
     ("fifo", "no regular file"),
     ("no_files", "no regular file"),
     ("stale", "no regular file"),
+    ("stale_brep", "no regular file"),
 ])
 def test_bad_result(results, name, text):
     r = results[name]
     assert r.error_kind == "bad_result" and text in r.error and not r.bodies, r
-    out = results["_base"] / name / "part.step"
-    assert not out.exists() and not out.is_symlink()
+    for suffix in (".step", ".brep"):
+        out = results["_base"] / name / f"part{suffix}"
+        assert not out.exists() and not out.is_symlink()
 
 
 @pytest.mark.parametrize("name", [

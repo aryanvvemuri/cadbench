@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import trimesh
-from build123d import Compound, Face, Location, Plane, Shape, Solid, Wire, import_step
+from build123d import Compound, Face, Location, Plane, Shape, Solid, Wire, import_brep, import_step
 from nanocct.Bnd import Bnd_Box
 from nanocct.BRep import BRep_Tool
 from nanocct.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut
@@ -155,14 +155,17 @@ def compound_of(solids: list) -> Compound:
 
 # ---------------------------------------------------------------- public interface
 def load_step(path: str | Path) -> Shape:
-    """Import a STEP file. Raises ValueError if it is unreadable or holds no solid."""
+    """Import a STEP or BREP file. Raises ValueError if it is unreadable or holds no solid."""
+    is_brep = Path(path).suffix.lower() == ".brep"
+    reader = import_brep if is_brep else import_step
+    kind = "BREP" if is_brep else "STEP"
     try:
-        shape = import_step(path)
+        shape = reader(path)
         found = raw_solids(shape)
     except Exception as exc:
-        raise ValueError(f"cannot read STEP file {path}: {exc}") from exc
+        raise ValueError(f"cannot read {kind} file {path}: {exc}") from exc
     if not found:
-        raise ValueError(f"STEP file {path} holds no solid")
+        raise ValueError(f"{kind} file {path} holds no solid")
     return shape
 
 

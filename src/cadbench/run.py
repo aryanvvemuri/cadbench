@@ -170,6 +170,8 @@ class _Batch:
                     if rec.execution.ok:
                         graded = self.grade(rec.task, rec.execution.bodies)
                         rec.naive, rec.hardened, rec.truth = graded["naive"], graded["hardened"], graded["truth"]
+                    elif rec.execution.error_kind == "export":
+                        rec.call_error = f"export: {rec.execution.error}"
         except Exception as e:  # our bug, not the model's: recorded, listed, not scored
             rec.call_error = f"grader: {type(e).__name__}: {e}"
         self.save(rec)

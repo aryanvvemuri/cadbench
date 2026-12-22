@@ -164,6 +164,7 @@ class ConnectedCheck(_Check):
 
 class SectionAreaCheck(_Check):
     """Every planar cut normal to `axis` between lo and hi has at least `min_area` mm^2.
+    Cuts are `step` apart; load_path is what catches a slit between two cuts.
 
     With `region`, only material inside that box counts. lo == hi is allowed (one cut).
     """
@@ -241,6 +242,50 @@ class Port(Strict):
     diameter: float
 
 
+class MinGapCheck(_Check):
+    """No slits: facing surfaces of one body are never closer than `gap` across empty space.
+
+    Rays leave the surface square to it. Surfaces that would meet within `run` mm form a corner,
+    not a slit. Fails when more than `max_area` mm^2 of surface lies in slits: organic shapes have small pinches
+    where two pipes part, and those hide nothing the other checks would miss.
+    """
+
+    type: Literal["min_gap"]
+    body: str = "part"
+    gap: float
+    samples: int = 40000
+    run: float = 3.0
+    max_area: float = 10.0
+
+
+class SlideClearCheck(_Check):
+    """`mover` slides along +x and never touches the obstacles, however short the contact.
+
+    On every line parallel to x, `spacing` apart in y and z, all of the mover must lie ahead of
+    (at larger x than) all of the obstacle: then no part of it ever has to pass through.
+    """
+
+    type: Literal["slide_clear"]
+    mover: str
+    obstacles: list[str] = []
+    obstacle_regions: list[Box] = []
+    spacing: float = 0.05
+
+
+class BallPathCheck(_Check):
+    """A ball of `ball` mm rolls between all ports inside the body.
+
+    Voxels of size `cell`; positions the ball centre can take are empty voxels at least ball / 2
+    from any material. The ports, plugged outside their faces, must share one connected set.
+    """
+
+    type: Literal["ball_path"]
+    body: str = "part"
+    ports: list[Port]
+    ball: float
+    cell: float = 0.15
+
+
 class PassageCheck(_Check):
     """Internal void network. Exact B-rep test.
 
@@ -270,6 +315,9 @@ class MinWallCheck(_Check):
     (dot < -0.7) so sharp edges are not reported as thin walls.
     At least `min_area` mm^2 of surface must be too thin: tiny slivers where bores blend together
     are not walls.
+    Also fails when a ball of 0.9 * thickness, rolled everywhere it fits inside the body, leaves
+    material more than `max_reach` * thickness uncovered (voxels of `core_cell` * thickness).
+    Sharp edges leave less; thin walls leave more, whatever the angles of their faces.
     """
 
     type: Literal["min_wall"]
@@ -278,13 +326,15 @@ class MinWallCheck(_Check):
     tol: float = 0.05
     samples: int = 20000
     min_area: float = 1.0
+    max_reach: float = 0.7
+    core_cell: float = 0.1
 
 
 class SeatCheck(_Check):
     """A bolt head lands on a flat face square to the axis, somewhere along start..end.
 
     Tube(inner_diameter, outer_diameter) from `start` (inside the wall) to `end` (outside).
-    Let h = filled volume / tube cross-section area. The tube must be >= 98% filled from
+    Let h = filled volume / tube cross-section area. The tube must be >= `min_below` filled from
     start to h-0.15. Material from h+0.15 to end, divided by at most 2 mm of tube, must be <= `max_above`, and h must be >= min_height.
     Slopes, ledges, holes in the seat and floating material all fail.
     """
@@ -297,6 +347,7 @@ class SeatCheck(_Check):
     outer_diameter: float
     min_height: float = 0.0
     max_above: float = 0.002
+    min_below: float = 0.98
     clear_diameter: float | None = None  # also require a clear column this wide from h+0.05 to end
 
 
@@ -307,6 +358,7 @@ class LoadPathCheck(_Check):
     region is one super-source; below `lo`, everything connected to any `sinks` region is one
     super-sink. In between, 6-neighbour voxels share an edge of capacity cell^2. The max flow
     is the load-carrying area; dangling or bypassed material adds nothing. Fail if < min_area.
+    A slit of any width separates the voxels on either side of it.
     """
 
     type: Literal["load_path"]
@@ -322,7 +374,7 @@ class LoadPathCheck(_Check):
 class ContainedCheck(_Check):
     """A ball of `ball` mm diameter inside `region` cannot reach the outside.
 
-    Voxelise all `bodies` together (cell size `cell`), padded by 2 * ball. Positions the ball
+    Voxelise all `bodies` together (cell size `cell`), padded by ball + 1 mm. Positions the ball
     centre can take = empty voxels at least ball/2 from any material (distance transform).
     Fail if any such voxel in `region` is connected (6-neighbour) to the padding.
     """
@@ -341,7 +393,9 @@ class StiffnessCheck(_Check):
     `clamps` region are fixed. For each region in `loads` and each of x, y, z: spread `force` N
     over the nodes in that region, solve, and take the mean displacement of those nodes along
     the load. Fail if any exceeds `max_deflection` mm, or if a load region has no nodes or is not
-    connected to a clamp. Use only the connected component(s) that touch a clamp.
+    connected to a clamp. Use only the connected component(s) that touch a clamp. A slit of any
+    width separates the elements on either side of it; elements that share only an edge or a corner
+    are not joined.
     """
 
     type: Literal["stiffness"]
@@ -360,7 +414,7 @@ Check = Annotated[
         SolidCheck, EnvelopeCheck, RegionEmptyCheck, RegionSolidCheck, HoleCheck,
         ConnectedCheck, SectionAreaCheck, InsertionCheck, BlockedCheck, ClearanceCheck,
         EnclosedCheck, PassageCheck, MinWallCheck, SeatCheck, LoadPathCheck,
-        ContainedCheck, StiffnessCheck,
+        ContainedCheck, StiffnessCheck, MinGapCheck, SlideClearCheck, BallPathCheck,
     ],
     Field(discriminator="type"),
 ]

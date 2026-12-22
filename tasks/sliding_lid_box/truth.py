@@ -26,12 +26,12 @@ def judge(steps):
         out = t.outside(b.mesh, [-40, -25, 0], [40, 25, 30])
         v.need(out <= 0.1, f"{name} sticks {out:.2f} mm out of the allowed space")
 
-    block = t.box(LO + 0.05, HI - 0.05)
+    block = t.box(LO + 0.1, HI - 0.1)
     for name, b in (("box", box), ("lid", lid)):
         c = t.hit(b.man, block)
-        v.need(c < 1, f"{name} intrudes into the block ({c:.1f} mm^3)")
-    c = t.hit(box.man, t.box(LO + 0.05, [HI[0] - 0.05, HI[1] - 0.05, 60]))
-    v.need(c < 1, f"block cannot be lifted out of the box ({c:.1f} mm^3 in the way)")
+        v.need(c < 0.01, f"{name} intrudes into the block ({c:.1f} mm^3)")
+    c = t.hit(box.man, t.box(LO + 0.1, [HI[0] - 0.1, HI[1] - 0.1, 60]))
+    v.need(c < 0.01, f"block cannot be lifted out of the box ({c:.1f} mm^3 in the way)")
 
     # Look straight out from the block.
     both = t.trimesh.util.concatenate([box.mesh, lid.mesh])
@@ -53,16 +53,17 @@ def judge(steps):
                 miss = ~np.isfinite(t.cast(box.mesh, p, d))
                 v.need(miss.sum() <= 1, f"box alone is open towards {'-+'[side > 0]}{'xyz'[ax]} ({miss.mean():.1%} of the view)")
 
-    c, at = max((t.hit(lid.man.translate((x, 0, 0)), block), x) for x in np.arange(0, 90.01, 0.5))
-    v.need(c < 1, f"lid hits the block after sliding {at:.1f} mm ({c:.1f} mm^3)")
+    c, at = max((t.hit(lid.man.translate((x, 0, 0)), block), x) for x in np.arange(0, 90.01, 0.25))
+    v.need(c < 0.01, f"lid hits the block after sliding {at:.1f} mm ({c:.1f} mm^3)")
     for sx in (-1, 1):
         for sy in (-1, 1):
-            q = t.box([min(20 * sx, 41 * sx), min(10 * sy, 26 * sy), 0], [max(20 * sx, 41 * sx), max(10 * sy, 26 * sy), 0.1])
-            foot = t.hit(box.man, q) / 0.1
-            v.need(foot >= 19, f"box does not stand on corner {'-+'[sx > 0]}x {'-+'[sy > 0]}y ({foot:.0f} mm^2)")
+            q = t.box([min(20 * sx, 41 * sx), min(10 * sy, 26 * sy), 0], [max(20 * sx, 41 * sx), max(10 * sy, 26 * sy), 0.05])
+            q = q - t.box([-50, -50, -1], [50, 50, 0.045])  # what lies within 0.05 mm of the table
+            foot = t.hit(box.man, q) / 0.005
+            v.need(foot >= 15, f"box does not stand on corner {'-+'[sx > 0]}x {'-+'[sy > 0]}y ({foot:.0f} mm^2)")
     ball = escape_ball([box.mesh, lid.mesh])
     v.m["escape_ball_mm"] = ball
-    v.need(ball < 3.2, f"a {ball:.1f} mm ball can get out of the closed box")
+    v.need(ball < 2.9, f"a {ball:.1f} mm ball can get out of the closed box")
 
     lo, hi = lid.mesh.bounds
     mid = (lo[2] + hi[2]) / 2
@@ -83,16 +84,20 @@ def judge(steps):
     gap = lid.man.min_gap(box.man, 2.0)
     v.m["gap_mm"] = gap
     v.need(gap >= 0.08, f"gap between lid and box is only {gap:.2f} mm")
-    worst = max((clash(dx=x), x) for x in np.arange(0.5, 90.01, 0.5))
-    v.need(worst[0] < 0.5, f"lid hits the box after sliding {worst[1]:.1f} mm ({worst[0]:.1f} mm^3)")
+    # A catch counts by its depth, not its volume: nudging the lid 0.05 mm sideways or up must clear it.
+    nudges = [(a, b) for a in (0, -0.05, 0.05) for b in (0, -0.05, 0.05)]
+    for x in np.arange(0.1, 90.01, 0.1):
+        if clash(dx=x) > 1e-4 and min(clash(dx=x, dy=a, dz=b) for a, b in nudges[1:]) > 1e-4:
+            v.need(False, f"lid hits the box after sliding {x:.1f} mm ({clash(dx=x):.2g} mm^3)")
+            break
     v.need(max(clash(dx=-x) for x in (0.6, 0.85, 1.1)) > TOUCH, "nothing stops the lid at -x")
 
     # Stated requirement: held down on both sides, front and back.
     lifted = lid.man.translate((0, 0, 1.1)) ^ box.man
     for side, y in (("y>0", (0, 30)), ("y<0", (-30, 0))):
-        for end, x in (("front", (0, 45)), ("back", (-45, 0))):
+        for end, x in (("front", (15, 45)), ("back", (-45, -15))):
             held = t.hit(lifted, t.box([x[0], y[0], 0], [x[1], y[1], 40]))
-            v.need(held > TOUCH, f"lid not held down at the {end} of the {side} side")
+            v.need(held > 0.5, f"lid not held down at the {end} of the {side} side")
 
     # Try to wiggle the lid off: explore every reachable shift and tilt while closed.
     for pivot in pivots:
@@ -108,10 +113,12 @@ def judge(steps):
 
     for name, b in (("box", box), ("lid", lid)):
         lo, hi = b.mesh.bounds[0] - 0.45, b.mesh.bounds[1] + 0.45
-        w, n, at = t.thin_spots(t.voxels(b.mesh, lo, hi, 0.15), b.mesh, 1.4)
+        w, n, at = t.thin_spots(t.voxels(b.mesh, lo, hi, 0.15), b.mesh, 1.35)
         if n >= 10:
             v.m[f"{name}_thin_wall_mm"] = w
             v.need(False, f"{name}: wall about {w:.1f} mm thick near {at}")
+        v.m[f"{name}_slit_mm2"] = cut = t.slit_area(b.mesh)
+        v.need(cut < 400, f"{name}: nearly cut in two by a narrow slit ({cut:.0f} mm^2 of facing surface)")
     return TruthVerdict(ok=not v.reasons, reasons=v.reasons, measurements=v.m)
 
 

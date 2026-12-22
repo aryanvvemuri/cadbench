@@ -9,6 +9,7 @@ import math
 
 import numpy as np
 import pyamg
+import trimesh
 from build123d import Shape, Solid
 from nanocct.BRepAlgoAPI import BRepAlgoAPI_Cut
 from nanocct.BRepClass3d import BRepClass3d_SolidClassifier
@@ -18,6 +19,7 @@ from scipy import ndimage
 from scipy.sparse import bsr_matrix, coo_matrix
 from scipy.sparse.csgraph import breadth_first_order, maximum_flow
 from scipy.sparse.linalg import cg
+from scipy.spatial import cKDTree
 
 from .. import geometry as g
 from ..schemas import Box, Cylinder, Diagnostic, HardenedContract, Report, Tube
@@ -139,8 +141,8 @@ def _region_empty(c, bodies) -> Result:
     if total <= c.max_volume:
         return True, total, None
     return False, total, _fail(
-        f"keep-out region holds {total:.2f} mm^3 of material from {c.bodies} "
-        f"(required <= {c.max_volume:.2f} mm^3){_at(where)}",
+        f"keep-out region holds {total:.3g} mm^3 of material from {c.bodies} "
+        f"(required empty){_at(where)}",
         c.max_volume, total, total - c.max_volume, where,
     )
 
@@ -153,8 +155,8 @@ def _region_solid(c, bodies) -> Result:
         return True, fraction, None
     where = tuple(region.center())
     return False, fraction, _fail(
-        f"required solid region is {100 * fraction:.1f}% filled by '{c.body}' "
-        f"(required >= {100 * c.min_fraction:.1f}%){_at(where)}",
+        f"required solid region is {100 * fraction:.2f}% filled by '{c.body}' "
+        f"(required >= {100 * c.min_fraction:g}%){_at(where)}",
         c.min_fraction, fraction, fraction - c.min_fraction, where,
     )
 
@@ -294,8 +296,8 @@ def _insertion(c, bodies) -> Result:
         return True, worst, None
     label = c.mover if isinstance(c.mover, str) else c.mover.kind
     return False, worst, _fail(
-        f"moving '{label}' collides with {' and '.join(struck)}: overlap {worst:.2f} mm^3 at "
-        f"{at:.1f} mm of {c.travel:g} mm travel (required <= {c.max_overlap:.2f} mm^3){_at(where)}",
+        f"moving '{label}' collides with {' and '.join(struck)}: overlap {worst:.3g} mm^3 at "
+        f"{at:.1f} mm of {c.travel:g} mm travel (required <= {c.max_overlap:g} mm^3){_at(where)}",
         c.max_overlap, worst, worst - c.max_overlap, where,
     )
 
@@ -540,14 +542,41 @@ def _separation(c, ports, passage, exterior, reach: float):
 
 
 def _min_wall(c, bodies) -> Result:
-    mesh = g.to_mesh(_body(bodies, c.body), linear=0.02, angular=0.15)
+    shape = _body(bodies, c.body)
+    mesh = g.to_mesh(shape, linear=0.02, angular=0.15)
     thickness, where = g.thinnest_wall(mesh, c.samples, min_area=c.min_area)
-    if thickness >= c.thickness - c.tol:
-        return True, thickness, None
-    return False, thickness, _fail(
-        f"min_wall is {thickness:.2f} mm (required >= {c.thickness:.2f} mm){_at(where)}",
-        c.thickness, thickness, thickness - c.thickness, where,
-    )
+    if not thickness >= c.thickness - c.tol:
+        return False, thickness, _fail(
+            f"min_wall is {thickness:.2f} mm (required >= {c.thickness:.2f} mm){_at(where)}",
+            c.thickness, thickness, thickness - c.thickness, where,
+        )
+    reach, where = _thin_reach(c, mesh)
+    if reach > c.max_reach * c.thickness:
+        return False, thickness, _fail(
+            f"thin material: a ball of {0.9 * c.thickness:.2f} mm does not fit inside '{c.body}' "
+            f"within {reach:.1f} mm of this spot (required walls >= {c.thickness:.2f} mm; sharp "
+            f"edges are allowed){_at(where)}",
+            c.thickness, "thinner", location=where,
+        )
+    return True, thickness, None
+
+
+def _thin_reach(c, mesh) -> tuple[float, tuple | None]:
+    """How far thin material extends beyond where a ball of 0.9 * thickness fits inside the body.
+
+    Edges and corners reach a little; a thin wall reaches as far as it is wide, whatever the
+    angles of its faces. This is what catches ridged or tapered walls that have no parallel faces.
+    """
+    cell, radius = c.thickness * c.core_cell, 0.45 * c.thickness
+    axes = _axes(*mesh.bounds, (0.0, 0.0, 0.0), cell)
+    solid = g.voxelize(mesh, axes)
+    core = ndimage.distance_transform_edt(solid, sampling=cell) >= radius
+    if not core.any():
+        return math.inf, tuple(mesh.bounds.mean(axis=0))
+    beyond = ndimage.distance_transform_edt(~core, sampling=cell)
+    beyond[~solid] = 0
+    worst = np.unravel_index(int(beyond.argmax()), beyond.shape)
+    return max(0.0, float(beyond[worst]) - radius), tuple(axes[k][worst[k]] for k in range(3))
 
 
 def _seat(c, bodies) -> Result:
@@ -589,10 +618,10 @@ def _seat(c, bodies) -> Result:
     # otherwise a longer tube would dilute the same sliver until it passed.
     stray = filled(h + gap, length)
     above = stray / (area * min(rest - gap, SEAT_REFERENCE))
-    if not (below >= 0.98 and above <= c.max_above):
+    if not (below >= c.min_below and above <= c.max_above):
         return False, h, _fail(
             f"seat is not one flat face at height {h:.2f} mm: {100 * below:.1f}% solid below it "
-            f"(required >= 98%) and {100 * above:.2f}% solid above it (required <= "
+            f"(required >= {100 * c.min_below:g}%) and {100 * above:.2f}% solid above it (required <= "
             f"{100 * c.max_above:.2f}%, {stray:.2f} mm^3 of stray material); slope, "
             f"ledge, hole in the seat or floating material{_at(seat)}",
             "flat face", f"below {below:.3f}, above {above:.4f}", location=seat,
@@ -669,7 +698,7 @@ def _load_path(c, bodies) -> Result:
     mesh = g.to_mesh(shape, linear=0.05, angular=0.2)
     # z is aligned so that lo is a cell boundary.
     axes = _axes(*mesh.bounds, (0.0, 0.0, c.lo), c.cell)
-    solid = g.voxelize(mesh, axes)
+    solid = g.voxelize(mesh, axes, carve=True)
     z = axes[2]
     bottom, top = np.searchsorted(z, c.lo), np.searchsorted(z, c.hi)
     band = solid[:, :, bottom:top]
@@ -763,7 +792,7 @@ def _contained(c, bodies) -> Result:
     meshes = [g.to_mesh(_body(bodies, n), linear=0.05, angular=0.2) for n in c.bodies]
     if not meshes or not c.cell > 0 or not c.ball > 0:
         raise ValueError("contained check needs bodies, cell > 0 and ball > 0")
-    pad = 2 * c.ball
+    pad = c.ball + 1  # room for the ball outside the bodies
     lo = np.min([m.bounds[0] for m in meshes] + [c.region.min], axis=0) - pad
     hi = np.max([m.bounds[1] for m in meshes] + [c.region.max], axis=0) + pad
     axes = _axes(lo, hi, (0.0, 0.0, 0.0), c.cell)
@@ -774,14 +803,31 @@ def _contained(c, bodies) -> Result:
         solid |= g.voxelize(mesh, axes)
     if not solid.any():
         raise g.GeometryError("voxelisation found no material")
-    free = ndimage.distance_transform_edt(~solid, sampling=c.cell) >= c.ball / 2
     region = _inside(c.region, axes)
     if not region.any():
         raise ValueError("region is smaller than a cell")
-    labels, _ = ndimage.label(free)
-    faces = [labels.take(i, axis=k).ravel() for k in range(3) for i in (0, -1)]
-    outside = np.unique(np.concatenate(faces))
-    escaping = region & np.isin(labels, outside[outside > 0])
+
+    def way_out(free: np.ndarray) -> np.ndarray:
+        labels, _ = ndimage.label(free)
+        faces = [labels.take(i, axis=k).ravel() for k in range(3) for i in (0, -1)]
+        outside = np.unique(np.concatenate(faces))
+        return region & np.isin(labels, outside[outside > 0])
+
+    # The distance to the nearest solid voxel is never less than the distance to the surface, so
+    # a ball held at this precision is held. Otherwise measure the doubtful positions properly.
+    room = ndimage.distance_transform_edt(~solid, sampling=c.cell)
+    free = room >= c.ball / 2
+    escaping = way_out(free)
+    if escaping.any():
+        points = np.vstack([
+            np.vstack([m.vertices, trimesh.sample.sample_surface(m, int(60 * m.area) + 1, seed=0)[0]])
+            for m in meshes
+        ])
+        doubt = np.argwhere(free & (room < c.ball / 2 + 2 * c.cell))
+        at = np.column_stack([axes[k][doubt[:, k]] for k in range(3)])
+        near, _ = cKDTree(points).query(at, distance_upper_bound=c.ball / 2 + 3 * c.cell, workers=2)
+        free[tuple(doubt[near < c.ball / 2].T)] = False
+        escaping = way_out(free)
     volume = float(escaping.sum()) * c.cell**3
     if not escaping.any():
         return True, volume, None
@@ -839,6 +885,51 @@ def _element_stiffness(size: float, young: float, poisson: float) -> np.ndarray:
     return full[:24, :24] - full[:24, 24:] @ np.linalg.solve(full[24:, 24:], full[24:, :24])
 
 
+def _octant_labels() -> np.ndarray:
+    """For each of the 256 ways to fill the eight cells around a node: which face-connected group
+    each cell belongs to (row: pattern, column: cell, in _CORNERS order)."""
+    table = np.zeros((256, 8), np.int64)
+    for pattern in range(256):
+        full = np.array([(pattern >> o) & 1 for o in range(8)], bool).reshape(2, 2, 2)
+        table[pattern] = np.maximum(ndimage.label(full)[0].ravel() - 1, 0)
+    return table
+
+
+_OCTANT_LABELS = _octant_labels()
+
+
+def _split_nodes(solid: np.ndarray, cells: np.ndarray, shape_n: tuple) -> np.ndarray:
+    """Node ids (8 * grid node + group) per element corner. Elements that meet only along an edge
+    or at a corner get separate copies of the node, so a slit running at an angle to the grid does
+    not leave a row of hinges behind."""
+    padded = np.pad(solid, 1)
+    pattern = np.zeros(shape_n, np.int64)
+    for o, (i, j, k) in enumerate(_CORNERS):
+        pattern |= padded[i : i + shape_n[0], j : j + shape_n[1], k : k + shape_n[2]].astype(np.int64) << o
+    ids = np.empty((len(cells), 8), np.int64)
+    for a, corner in enumerate(_CORNERS):
+        node = cells + corner
+        flat = np.ravel_multi_index(tuple(node.T), shape_n)
+        # Seen from its corner a, the element itself is the opposite cell around that node.
+        ids[:, a] = 8 * flat + _OCTANT_LABELS[pattern.ravel()[flat], 7 - a]
+    return ids
+
+
+def _assemble_split(elements: np.ndarray, count: int, Ke: np.ndarray) -> bsr_matrix:
+    """As _assemble, for nodes with several copies, where the 27-neighbour stencil is ambiguous."""
+    a, b = (m.ravel() for m in np.meshgrid(np.arange(8), np.arange(8), indexing="ij"))
+    pairs = elements[:, a] * count + elements[:, b]
+    keys, where = np.unique(pairs, return_inverse=True)
+    where = where.reshape(-1)
+    values = np.empty((len(keys), 3, 3))
+    for r in range(3):
+        for s in range(3):
+            weight = np.broadcast_to(Ke[3 * a + r, 3 * b + s], pairs.shape).ravel()
+            values[:, r, s] = np.bincount(where, weight, len(keys))
+    indptr = np.searchsorted(keys, np.arange(count + 1) * count)
+    return bsr_matrix((values, keys % count, indptr), shape=(3 * count, 3 * count))
+
+
 def _assemble(elements: np.ndarray, count: int, Ke: np.ndarray) -> bsr_matrix:
     """Global stiffness in 3 x 3 blocks. `elements` holds node ids in _CORNERS order."""
     # On a regular grid each node couples to at most 27 neighbours: fill that stencil directly.
@@ -871,7 +962,7 @@ def _deflections(c, shape) -> tuple[np.ndarray, list]:
     if math.prod((hi - lo) / c.cell + 2) > 20_000_000:
         raise ValueError("cell is too small for this body")
     axes = _axes(lo, hi, lo, c.cell)
-    solid = g.voxelize(mesh, axes)
+    solid = g.voxelize(mesh, axes, carve=True)
     if solid.sum() > MAX_ELEMENTS:
         raise ValueError("cell is too small for this body")
     nodes = [
@@ -879,7 +970,6 @@ def _deflections(c, shape) -> tuple[np.ndarray, list]:
         for k, a in enumerate(axes)
     ]
     shape_n = tuple(len(n) for n in nodes)
-    strides = np.array([shape_n[1] * shape_n[2], shape_n[2], 1])
 
     def node_mask(region) -> np.ndarray:
         return _inside(region, nodes, 0.01).ravel()
@@ -888,7 +978,8 @@ def _deflections(c, shape) -> tuple[np.ndarray, list]:
     for region in c.clamps:
         clamped |= node_mask(region)
     cells = np.argwhere(solid)
-    corners = (cells @ strides)[:, None] + _CORNERS @ strides
+    split = _split_nodes(solid, cells, shape_n)
+    corners = split // 8
     # Face-connected pieces: voxels sharing only an edge or a corner are not joined.
     labels = ndimage.label(solid)[0][solid]
     anchored = np.unique(labels[clamped[corners].any(axis=1)])
@@ -898,8 +989,9 @@ def _deflections(c, shape) -> tuple[np.ndarray, list]:
             tuple(g.make_primitive(c.clamps[0]).center()),
         )
     keep = np.isin(labels, anchored)
-    used, elements = np.unique(corners[keep], return_inverse=True)
+    copies, elements = np.unique(split[keep], return_inverse=True)
     elements = elements.reshape(-1, 8)
+    used = copies // 8  # grid node behind each copy
     index = np.column_stack(np.unravel_index(used, shape_n))
     coords = np.column_stack([nodes[k][index[:, k]] for k in range(3)])
     fixed = clamped[used]
@@ -933,7 +1025,8 @@ def _deflections(c, shape) -> tuple[np.ndarray, list]:
         return result, centres
     Ke = _element_stiffness(c.cell, c.youngs_modulus, c.poissons_ratio)
     dofs = (3 * free[:, None] + np.arange(3)).ravel()
-    A = _assemble(elements, len(used), Ke).tocsr()[dofs][:, dofs].tobsr((3, 3))
+    assemble = _assemble if len(np.unique(used)) == len(used) else _assemble_split
+    A = assemble(elements, len(used), Ke).tocsr()[dofs][:, dofs].tobsr((3, 3))
     # Rigid body motions: the near-null space smoothed aggregation must reproduce.
     x, y, z = (coords[free] - coords[free].mean(axis=0)).T
     B = np.zeros((len(free), 3, 6))
@@ -983,7 +1076,102 @@ def _stiffness(c, bodies) -> Result:
     )
 
 
+def _min_gap(c, bodies) -> Result:
+    mesh = g.to_mesh(_body(bodies, c.body), linear=0.02, angular=0.15)
+    area, gap, where = g.narrow_gaps(mesh, c.gap, c.samples, c.run)
+    if area <= c.max_area:
+        return True, area, None
+    return False, area, _fail(
+        f"slit in '{c.body}': facing surfaces only {gap:.3f} mm apart across empty space, over "
+        f"{area:.1f} mm^2 of surface (required >= {c.gap:.2f} mm){_at(where)}",
+        c.gap, gap, gap - c.gap, where,
+    )
+
+
+def _slide_clear(c, bodies) -> Result:
+    mover = g.to_mesh(_body(bodies, c.mover), linear=0.02, angular=0.15)
+    if not c.spacing > 0 or not (c.obstacles or c.obstacle_regions):
+        raise ValueError("slide_clear needs spacing > 0 and an obstacle")
+    things = [(f"'{n}'", g.to_mesh(_body(bodies, n), linear=0.02, angular=0.15)) for n in c.obstacles]
+    things += [(_describe(r), g.to_mesh(g.make_primitive(r))) for r in c.obstacle_regions]
+    # The odd nudges keep the lines off mesh edges that lie on round coordinates.
+    ys, zs = (
+        np.arange(mover.bounds[0][k] + nudge * c.spacing, mover.bounds[1][k], c.spacing)
+        for k, nudge in ((1, 0.4137), (2, 0.3719))
+    )
+
+    def ends(mesh, combine, start):
+        i, j, x = g.line_hits(mesh.vertices[:, [1, 2, 0]], mesh.faces, ys, zs)
+        out = np.full((len(ys), len(zs)), start)
+        combine.at(out, (i, j), x)
+        return out
+
+    back = ends(mover, np.minimum, np.inf)  # rearmost point of the mover on each line
+    if not np.isfinite(back).any():
+        raise g.GeometryError("no line crosses the mover")
+    worst, where, struck = -math.inf, None, ""
+    for label, mesh in things:
+        reach = ends(mesh, np.maximum, -np.inf) - back
+        i, j = np.unravel_index(int(np.argmax(reach)), reach.shape)
+        if reach[i, j] > worst:
+            worst, struck = float(reach[i, j]), label
+            where = (float(back[i, j] + reach[i, j]), float(ys[i]), float(zs[j]))
+    if worst <= 1e-6:
+        return True, max(worst, -1e6), None
+    return False, worst, _fail(
+        f"sliding '{c.mover}' along +x runs into {struck}: its material lies ahead of "
+        f"'{c.mover}' on the same line (required none){_at(where)}",
+        0.0, worst, worst, where,
+    )
+
+
+def _ball_path(c, bodies) -> Result:
+    part = _body(bodies, c.body)
+    if len(c.ports) < 2 or not c.ball > 0 or not c.cell > 0:
+        raise ValueError("ball path needs two ports, ball > 0 and cell > 0")
+    mesh = g.to_mesh(part, linear=0.02, angular=0.15)
+    axes = _axes(*mesh.bounds, (0.0, 0.0, 0.0), c.cell)
+    if math.prod(len(a) for a in axes) > 60_000_000:
+        raise ValueError("cell is too small for this body")
+    solid = g.voxelize(mesh, axes)
+    seeds = []
+    for port in c.ports:
+        centre, out = np.array(port.center, float), np.array(port.outward, float)
+        # Stop the ball leaving: everything beyond the opening's plane is a wall for this test.
+        k = int(np.argmax(np.abs(out)))
+        beyond = (axes[k] - centre[k]) * np.sign(out[k]) > 0
+        solid[tuple(beyond if a == k else slice(None) for a in range(3))] = True
+        probe = centre - out * (c.ball / 2 + 2 * c.cell)
+        seeds.append(tuple(int(np.argmin(np.abs(axes[a] - probe[a]))) for a in range(3)))
+    room = ndimage.distance_transform_edt(~solid, sampling=c.cell)
+    free, _ = ndimage.label(room >= c.ball / 2)
+    found = []
+    for port, seed in zip(c.ports, seeds):
+        # The best position within a cell or two of the port axis.
+        near = tuple(slice(max(0, s - 2), s + 3) for s in seed)
+        ids = np.unique(free[near])
+        found.append({int(i) for i in ids if i > 0})
+        if not found[-1]:
+            return False, None, _fail(
+                f"a {c.ball:g} mm ball does not fit into port '{port.name}'"
+                f"{_at([axes[a][seed[a]] for a in range(3)])}",
+                c.ball, 2 * float(room[near].max()), location=[axes[a][seed[a]] for a in range(3)],
+            )
+    shared = set.intersection(*found)
+    if shared:
+        return True, c.ball, None
+    other = next((i for i in range(1, len(found)) if not found[0] & found[i]), 1)
+    return False, None, _fail(
+        f"a {c.ball:g} mm ball cannot roll from port '{c.ports[0].name}' to port "
+        f"'{c.ports[other].name}' (required a path at least that wide)",
+        "connected", "blocked", location=c.ports[other].center,
+    )
+
+
 CHECKS = {
+    "min_gap": _min_gap,
+    "slide_clear": _slide_clear,
+    "ball_path": _ball_path,
     "solid": _solid,
     "envelope": _envelope,
     "region_empty": _region_empty,

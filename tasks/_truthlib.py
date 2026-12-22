@@ -14,7 +14,7 @@ import trimesh
 from build123d import import_step
 from scipy import ndimage as ndi
 from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import maximum_flow
+from scipy.sparse.csgraph import connected_components, maximum_flow
 
 
 @dataclass
@@ -204,29 +204,98 @@ def thin_spots(g: Grid, mesh, limit: float) -> tuple[float, int, list[float] | N
     return float(thick[i]), int(bad.sum()), p[ray[i]].round(1).tolist()
 
 
-def load_area(g: Grid, sources: np.ndarray, sinks: np.ndarray, z_lo: float, z_hi: float) -> float:
-    """Max flow (mm^2) through solid voxels between the planes z_lo and z_hi."""
+# ---------------------------------------------------------------- features smaller than a voxel (version 3)
+def crossings(g: Grid, mesh) -> list[np.ndarray]:
+    """For each axis, whether the surface passes between voxel centre k and k + 1 (last index
+    dropped). Between two solid centres that means a slit, between two empty ones a membrane."""
+    out, n = [], g.solid.shape
+    for ax in range(3):
+        o = [i for i in range(3) if i != ax]
+        c = [g.centres(o[0]) + 1.7e-4, g.centres(o[1]) + 2.3e-4]
+        A, B = np.meshgrid(*c, indexing="ij")
+        p = np.zeros((A.size, 3))
+        p[:, o[0]], p[:, o[1]], p[:, ax] = A.ravel(), B.ravel(), min(g.lo[ax], mesh.bounds[0][ax]) - 1
+        d = np.zeros((A.size, 3)); d[:, ax] = 1
+        loc, ray, _ = mesh.ray.intersects_location(p, d, multiple_hits=True)
+        k = np.floor((loc[:, ax] - g.lo[ax]) / g.h - 0.5).astype(int)
+        ok = (k >= 0) & (k < n[ax] - 1)
+        flag = np.zeros((A.size, n[ax] - 1), bool)
+        flag[ray[ok], k[ok]] = True
+        out.append(np.moveaxis(flag.reshape(n[o[0]], n[o[1]], n[ax] - 1), 2, ax))
+    return out
+
+
+def touching(mask: np.ndarray, cross: list[np.ndarray]) -> np.ndarray:
+    """Voxels of `mask` on either side of a surface that runs between two voxels of `mask`."""
+    out = np.zeros_like(mask)
+    for ax in range(3):
+        m, t = np.moveaxis(mask, ax, 0), np.moveaxis(out, ax, 0)
+        c = np.moveaxis(cross[ax], ax, 0) & m[:-1] & m[1:]
+        t[:-1] |= c
+        t[1:] |= c
+    return out
+
+
+def links(mask: np.ndarray, cross: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
+    """Index pairs of neighbouring voxels of `mask` with no surface between them."""
+    ids = np.arange(mask.size).reshape(mask.shape)
+    A, B = [], []
+    for ax in range(3):
+        i, m = np.moveaxis(ids, ax, 0), np.moveaxis(mask, ax, 0)
+        ok = m[:-1] & m[1:] & ~np.moveaxis(cross[ax], ax, 0)
+        A.append(i[:-1][ok]); B.append(i[1:][ok])
+    return np.concatenate(A), np.concatenate(B)
+
+
+def regions(mask: np.ndarray, cross: list[np.ndarray]) -> np.ndarray:
+    """Like ndimage.label, but a surface between two voxels separates them. 0 = not in mask."""
+    a, b = links(mask, cross)
+    _, lab = connected_components(coo_matrix((np.ones(len(a), np.int8), (a, b)), shape=(mask.size,) * 2), directed=False)
+    return np.where(mask, lab.reshape(mask.shape) + 1, 0)
+
+
+def slit_area(mesh, limit=0.7, lines=150_000) -> float:
+    """Rough surface area (mm^2) that faces another part of the same body across a gap narrower
+    than `limit`, both faces within 20 degrees of parallel. Random lines through the body: a
+    surface of area A is crossed in proportion to A, whatever its shape or direction."""
+    rng = np.random.default_rng(1)
+    lo, hi = mesh.bounds
+    mid, R = (lo + hi) / 2, float(np.linalg.norm(hi - lo)) / 2 + 1
+    d = rng.normal(size=(lines, 3)); d /= np.linalg.norm(d, axis=1)[:, None]
+    u = np.cross(d, rng.normal(size=(lines, 3))); u /= np.linalg.norm(u, axis=1)[:, None]
+    p = mid + u * (R * np.sqrt(rng.random(lines)))[:, None] - d * R * 1.5
+    loc, ray, tri = mesh.ray.intersects_location(p, d, multiple_hits=True)
+    t = np.einsum("ij,ij->i", loc - p[ray], d[ray])
+    order = np.lexsort((t, ray)); ray, tri, t = ray[order], tri[order], t[order]
+    n = mesh.face_normals[tri]
+    cos = np.einsum("ij,ij->i", n, d[ray])
+    pair = (ray[:-1] == ray[1:]) & (cos[:-1] > 0) & (cos[1:] < 0)
+    pair &= np.einsum("ij,ij->i", n[:-1], n[1:]) < -np.cos(np.radians(20))
+    width = (t[1:] - t[:-1]) * cos[:-1]
+    found = pair & (width < limit)
+    return float(2 * found.sum() * 2 * np.pi * R**2 / lines)
+
+
+def load_area(g: Grid, cross, sources: np.ndarray, sinks: np.ndarray, z_lo: float, z_hi: float) -> float:
+    """Max flow (mm^2) through solid voxels between the planes z_lo and z_hi. Nothing flows
+    across a surface that runs between two voxels, so a slit of any width counts."""
     z = g.centres(2)
     up, dn = z > z_hi, z < z_lo
     node = np.full(g.solid.shape, -1, np.int64)
 
     def ends(mask, seeds):
-        lab, _ = ndi.label(g.solid & mask[None, None, :])
-        keep = np.setdiff1d(np.unique(lab[seeds & g.solid & mask[None, None, :]]), [0])
-        return np.isin(lab, keep) & (lab > 0)
+        part = g.solid & mask[None, None, :]
+        lab = regions(part, cross)
+        return np.isin(lab, np.setdiff1d(np.unique(lab[seeds & part]), [0]))
 
     node[ends(up, sources)] = 0
     node[ends(dn, sinks)] = 1
     mid = g.solid & ~up[None, None, :] & ~dn[None, None, :]
     node[mid] = np.arange(mid.sum()) + 2
     n = int(mid.sum()) + 2
-    A, B = [], []
-    for ax in range(3):
-        a = np.moveaxis(node, ax, 0)
-        p, q = a[:-1].ravel(), a[1:].ravel()
-        ok = (p >= 0) & (q >= 0) & (p != q)
-        A.append(p[ok]); B.append(q[ok])
-    a, b = np.concatenate(A), np.concatenate(B)
+    a, b = (node.ravel()[i] for i in links(g.solid, cross))
+    ok = (a >= 0) & (b >= 0) & (a != b)
+    a, b = a[ok], b[ok]
     r, c = np.r_[a, b], np.r_[b, a]
     if not len(r):
         return 0.0

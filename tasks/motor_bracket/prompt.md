@@ -14,3 +14,4 @@ Design a one-piece bracket that holds a small motor above a flat base surface.
 7. Stiff enough: between the foot and the screws, every horizontal cut from z = 8 to z = 28 must cross at least 120 mm^2 of material that actually carries load from the motor screws down to the foot. Material that only hangs or stands beside the load path does not count.
 8. No wall thinner than 3 mm.
 9. Rigid: printed in a plastic with Young's modulus 2000 MPa and Poisson's ratio 0.35, the bracket is held fixed only by the material within 5 mm of each bolt axis over its lowest 4 mm. A 20 N push on either screw hole alone, spread over the material within 4.5 mm of that screw's axis in the first 4 mm behind y = 0, in any of the x, y or z directions, moves that hole by less than 1 mm.
+10. No slits: wherever two surfaces of the bracket face each other across empty space, the gap between them is at least 1 mm. Surfaces that run together into a corner are fine.

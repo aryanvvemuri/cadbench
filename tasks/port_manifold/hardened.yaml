@@ -7,14 +7,26 @@ checks:
   note: req 1
   min: [-30, -20, 0]
   max: [30, 20, 30]
+  tol: 0.02
 - type: region_empty
   name: port_A_bore
   note: req 2
   region:
     kind: cylinder
+    start: [-29.97, -8.0, 10.0]
+    end: [-22.03, -8.0, 10.0]
+    diameter: 7.74
+  max_volume: 0.002
+- type: region_solid
+  name: port_A_seal_unbroken
+  note: req 3
+  region:
+    kind: tube
     start: [-30, -8, 10]
-    end: [-22, -8, 10]
-    diameter: 7.8
+    end: [-29.98, -8.0, 10.0]
+    inner_diameter: 8.3
+    outer_diameter: 14.9
+  min_fraction: 0.9998
 - type: region_solid
   name: port_A_seal_face
   note: req 2,3
@@ -29,9 +41,20 @@ checks:
   note: req 2
   region:
     kind: cylinder
+    start: [29.97, 8.0, 20.0]
+    end: [22.03, 8.0, 20.0]
+    diameter: 7.74
+  max_volume: 0.002
+- type: region_solid
+  name: port_B_seal_unbroken
+  note: req 3
+  region:
+    kind: tube
     start: [30, 8, 20]
-    end: [22, 8, 20]
-    diameter: 7.8
+    end: [29.98, 8.0, 20.0]
+    inner_diameter: 8.3
+    outer_diameter: 14.9
+  min_fraction: 0.9998
 - type: region_solid
   name: port_B_seal_face
   note: req 2,3
@@ -46,9 +69,20 @@ checks:
   note: req 2
   region:
     kind: cylinder
+    start: [0.0, 11.0, 29.97]
+    end: [0.0, 11.0, 22.03]
+    diameter: 7.74
+  max_volume: 0.002
+- type: region_solid
+  name: port_C_seal_unbroken
+  note: req 3
+  region:
+    kind: tube
     start: [0, 11, 30]
-    end: [0, 11, 22]
-    diameter: 7.8
+    end: [0.0, 11.0, 29.98]
+    inner_diameter: 8.3
+    outer_diameter: 14.9
+  min_fraction: 0.9998
 - type: region_solid
   name: port_C_seal_face
   note: req 2,3
@@ -76,14 +110,33 @@ checks:
     diameter: 8
   min_bore: 5.9
   min_separation: 2.45
+- type: ball_path
+  name: ball_rolls
+  note: req 4
+  ports:
+  - name: A
+    center: [-30, -8, 10]
+    outward: [-1, 0, 0]
+    diameter: 8
+  - name: B
+    center: [30, 8, 20]
+    outward: [1, 0, 0]
+    diameter: 8
+  - name: C
+    center: [0, 11, 30]
+    outward: [0, 0, 1]
+    diameter: 8
+  ball: 5.74
+  cell: 0.15
 - type: region_empty
   name: bolt_clear
   note: req 6
   region:
     kind: cylinder
-    start: [0, -6, 0]
-    end: [0, -6, 30]
-    diameter: 6.4
+    start: [0.0, -6.0, 0.03]
+    end: [0.0, -6.0, 29.97]
+    diameter: 6.34
+  max_volume: 0.002
 - type: region_solid
   name: bolt_base
   note: req 6
@@ -102,13 +155,15 @@ checks:
   outer_diameter: 10
   min_height: 4.95
   clear_diameter: 10.9
+  min_below: 0.995
 - {type: min_wall, name: min_wall, note: req 7, thickness: 2.5}
+- {type: min_gap, name: slits, note: req 9, gap: 0.9}
 - type: section_area
   name: foot_-x-y
   note: req 8
   axis: z
-  lo: 0.05
-  hi: 0.05
+  lo: 0.005
+  hi: 0.005
   min_area: 19.5
   region:
     kind: box
@@ -118,8 +173,8 @@ checks:
   name: foot_-x+y
   note: req 8
   axis: z
-  lo: 0.05
-  hi: 0.05
+  lo: 0.005
+  hi: 0.005
   min_area: 19.5
   region:
     kind: box
@@ -129,8 +184,8 @@ checks:
   name: foot_+x-y
   note: req 8
   axis: z
-  lo: 0.05
-  hi: 0.05
+  lo: 0.005
+  hi: 0.005
   min_area: 19.5
   region:
     kind: box
@@ -140,8 +195,8 @@ checks:
   name: foot_+x+y
   note: req 8
   axis: z
-  lo: 0.05
-  hi: 0.05
+  lo: 0.005
+  hi: 0.005
   min_area: 19.5
   region:
     kind: box

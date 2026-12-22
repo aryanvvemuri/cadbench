@@ -7,6 +7,7 @@ checks:
   note: req 1
   min: [-35, 0, 0]
   max: [35, 45, 60]
+  tol: 0.02
 - type: hole
   name: bolt_left_hole
   note: req 2
@@ -23,14 +24,16 @@ checks:
   inner_diameter: 6.7
   outer_diameter: 10
   min_height: 3.9
+  min_below: 0.995
 - type: region_empty
   name: bolt_left_access
   note: req 3
   region:
     kind: cylinder
-    start: [-25, 25, 8]
-    end: [-25, 25, 60]
-    diameter: 11
+    start: [-25.0, 25.0, 8.03]
+    end: [-25.0, 25.0, 59.97]
+    diameter: 10.94
+  max_volume: 0.002
 - type: hole
   name: bolt_right_hole
   note: req 2
@@ -47,14 +50,16 @@ checks:
   inner_diameter: 6.7
   outer_diameter: 10
   min_height: 3.9
+  min_below: 0.995
 - type: region_empty
   name: bolt_right_access
   note: req 3
   region:
     kind: cylinder
-    start: [25, 25, 8]
-    end: [25, 25, 60]
-    diameter: 11
+    start: [25.0, 25.0, 8.03]
+    end: [25.0, 25.0, 59.97]
+    diameter: 10.94
+  max_volume: 0.002
 - type: hole
   name: screw_left_hole
   note: req 4
@@ -71,14 +76,16 @@ checks:
   inner_diameter: 5.5
   outer_diameter: 7
   min_height: 3.9
+  min_below: 0.995
 - type: region_empty
   name: screw_left_access
   note: req 5
   region:
     kind: cylinder
-    start: [-15, 8, 35]
-    end: [-15, 45, 35]
-    diameter: 8
+    start: [-15.0, 8.03, 35.0]
+    end: [-15.0, 44.97, 35.0]
+    diameter: 7.94
+  max_volume: 0.002
 - type: hole
   name: screw_right_hole
   note: req 4
@@ -95,22 +102,25 @@ checks:
   inner_diameter: 5.5
   outer_diameter: 7
   min_height: 3.9
+  min_below: 0.995
 - type: region_empty
   name: screw_right_access
   note: req 5
   region:
     kind: cylinder
-    start: [15, 8, 35]
-    end: [15, 45, 35]
-    diameter: 8
+    start: [15.0, 8.03, 35.0]
+    end: [15.0, 44.97, 35.0]
+    diameter: 7.94
+  max_volume: 0.002
 - type: region_empty
   name: shaft_clear
   note: req 6
   region:
     kind: cylinder
-    start: [0, 0, 35]
-    end: [0, 45, 35]
-    diameter: 14
+    start: [0.0, 0.03, 35.0]
+    end: [0.0, 44.97, 35.0]
+    diameter: 13.94
+  max_volume: 0.002
 - type: connected
   name: one_load_body
   note: req 1,7
@@ -135,7 +145,7 @@ checks:
     end: [15, 3.5, 35]
     inner_diameter: 5
     outer_diameter: 9
-- {type: section_area, name: section_area, note: req 7, axis: z, lo: 8.05, hi: 28, step: 1, min_area: 119}
+- {type: section_area, name: section_area, note: req 7, axis: z, lo: 8.05, hi: 28, step: 0.25, min_area: 119}
 - type: load_path
   name: load_path
   note: req 7
@@ -192,3 +202,4 @@ checks:
   poissons_ratio: 0.35
   max_deflection: 1.05
   cell: 1.0
+- {type: min_gap, name: slits, note: req 10, gap: 0.9}

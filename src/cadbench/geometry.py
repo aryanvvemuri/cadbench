@@ -429,13 +429,48 @@ def rays_hit(meshes: list[trimesh.Trimesh], origins: np.ndarray, directions: np.
     return result
 
 
-def voxelize(mesh: trimesh.Trimesh, axes: list[np.ndarray]) -> np.ndarray:
+def voxelize(mesh: trimesh.Trimesh, axes: list[np.ndarray], carve: bool = False) -> np.ndarray:
     """Inside/outside at the grid points axes[0] x axes[1] x axes[2], by ray parity along z.
 
     Each axis is uniformly spaced and increasing. The caller keeps the grid off mesh faces and
-    edges. Raises GeometryError if a column crosses the surface an odd number of times."""
-    xs, ys, zs = axes
-    tri = mesh.triangles
+    edges. Raises GeometryError if a column crosses the surface an odd number of times.
+
+    With `carve`, a gap too narrow to contain a grid point still counts: wherever the grid line
+    between two neighbouring inside points leaves the body and comes back, the first of the two is
+    marked as empty. A slit of any width and direction then separates what it separates."""
+    crossings = _crossings(mesh.vertices, mesh.faces, axes)
+    below = np.cumsum(crossings, axis=2)
+    if np.any(below[:, :, -1] % 2):
+        raise GeometryError("voxelisation: a ray crossed the surface an odd number of times")
+    inside = (below[:, :, :-1] % 2).astype(bool)
+    if not carve:
+        return inside
+    keep = inside.copy()
+    for k in range(3):
+        order = [(k + 1) % 3, (k + 2) % 3, k]  # cyclic, so triangles keep their orientation
+        found = crossings if k == 2 else _crossings(
+            mesh.vertices[:, order], mesh.faces, [axes[a] for a in order]
+        )
+        line = np.transpose(inside, order)
+        gap = line[:, :, :-1] & line[:, :, 1:] & (found[:, :, 1:-1] >= 2)
+        np.transpose(keep, order)[:, :, :-1][gap] = False
+    return keep
+
+
+def _crossings(vertices: np.ndarray, faces: np.ndarray, axes: list[np.ndarray]) -> np.ndarray:
+    """How often the grid line through (axes[0][i], axes[1][j]) crosses the surface between the
+    points k - 1 and k of axes[2]; the last axis has one more entry than axes[2]."""
+    i, j, z = line_hits(vertices, faces, axes[0], axes[1])
+    crossings = np.zeros((len(axes[0]), len(axes[1]), len(axes[2]) + 1), np.int32)
+    np.add.at(crossings, (i, j, np.searchsorted(axes[2], z)), 1)
+    return crossings
+
+
+def line_hits(
+    vertices: np.ndarray, faces: np.ndarray, xs: np.ndarray, ys: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Every crossing (i, j, z) of the lines parallel to z through (xs[i], ys[j])."""
+    tri = vertices[faces]
     first, count = [], []
     for k, grid in enumerate((xs, ys)):
         lo = np.searchsorted(grid, tri[:, :, k].min(axis=1), side="left")
@@ -447,9 +482,9 @@ def voxelize(mesh: trimesh.Trimesh, axes: list[np.ndarray]) -> np.ndarray:
     local = np.arange(per_triangle.sum()) - np.repeat(np.cumsum(per_triangle) - per_triangle, per_triangle)
     i = first[0][t] + local // count[1][t]
     j = first[1][t] + local % count[1][t]
-    ids = mesh.faces[t]
+    ids = faces[t]
     point = np.column_stack([xs[i], ys[j]])
-    xy = mesh.vertices[:, :2]
+    xy = vertices[:, :2]
     a, b, c = tri[t, 0], tri[t, 1], tri[t, 2]
     e1, e2 = b - a, c - a
     det = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
@@ -471,9 +506,40 @@ def voxelize(mesh: trimesh.Trimesh, axes: list[np.ndarray]) -> np.ndarray:
     i, j = i[hit], j[hit]
     with np.errstate(divide="ignore", invalid="ignore"):
         z = sum(w[hit] * tri[t[hit], k, 2] for k, w in enumerate(weights)) / det[hit]
-    crossings = np.zeros((len(xs), len(ys), len(zs) + 1), np.int32)
-    np.add.at(crossings, (i, j, np.searchsorted(zs, z)), 1)
-    below = np.cumsum(crossings, axis=2)
-    if np.any(below[:, :, -1] % 2):
-        raise GeometryError("voxelisation: a ray crossed the surface an odd number of times")
-    return (below[:, :, :-1] % 2).astype(bool)
+    return i, j, z
+
+
+def narrow_gaps(
+    mesh: trimesh.Trimesh, limit: float, samples: int, run: float, seed: int = 0
+) -> tuple[float, float, Vec | None]:
+    """Empty space narrower than `limit` between two facing surfaces of one body.
+
+    Rays leave the surface square to it; one counts when it meets a face turned back towards it
+    (within 45 degrees) closer than `limit`. Two surfaces that run together would meet about
+    gap / sin(angle between them) away: if that is less than `run` mm the place is a corner or the
+    cusp beside a tangent cylinder, not a slit. Returns (surface area in slits, narrowest, where).
+    """
+    normals, areas = mesh.face_normals, mesh.area_faces
+    edges = np.linalg.norm(mesh.triangles - np.roll(mesh.triangles, 1, axis=1), axis=2).max(axis=1)
+    usable = areas > 1e-9 * edges  # only truly degenerate triangles have no normal
+    good = np.flatnonzero(usable)
+    p, i = trimesh.sample.sample_surface(mesh, samples, seed=seed)
+    i = np.asarray(i)
+    points = np.vstack([mesh.triangles_center[good], np.asarray(p)[usable[i]]])
+    index = np.concatenate([good, i[usable[i]]])
+    share = areas[index] / np.bincount(index, minlength=len(areas))[index]
+    eps = 1e-5
+    origins = points + normals[index] * eps
+    hit = np.asarray(mesh.ray.intersects_first(origins, normals[index]))
+    ok = (hit >= 0) & (hit != index)
+    origins, index, hit, share, points = origins[ok], index[ok], hit[ok], share[ok], points[ok]
+    n, m = normals[index], normals[hit]
+    dot = np.einsum("ij,ij->i", n, m)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        gap = np.einsum("ij,ij->i", mesh.triangles[hit][:, 0] - origins, m) / dot + eps
+        apex = gap / np.sqrt(np.clip(1 - dot**2, 0, 1))
+    bad = (dot < -0.7) & (gap < limit) & ~(apex < run)
+    if not bad.any():
+        return 0.0, float("inf"), None
+    at = np.flatnonzero(bad)[int(np.argmin(gap[bad]))]
+    return float(share[bad].sum()), float(gap[at]), tuple(float(x) for x in points[at])

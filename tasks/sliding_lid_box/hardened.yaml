@@ -9,31 +9,32 @@ checks:
   body: box
   min: [-40, -25, 0]
   max: [40, 25, 30]
+  tol: 0.02
 - type: envelope
   name: lid_envelope
   note: req 1
   body: lid
   min: [-40, -25, 0]
   max: [40, 25, 30]
+  tol: 0.02
 - type: region_empty
   name: block_fits
   note: req 2
-  bodies: [box, lid]
   region:
     kind: box
-    min: [-32, -18, 3]
-    max: [32, 18, 20]
-- type: insertion
+    min: [-31.97, -17.97, 3.03]
+    max: [31.97, 17.97, 19.97]
+  max_volume: 0.002
+  bodies: [box, lid]
+- type: region_empty
   name: block_lifts_out
   note: req 3
-  mover:
+  region:
     kind: box
-    min: [-32, -18, 3]
-    max: [32, 18, 20]
-  obstacles: [box]
-  direction: [0, 0, 1]
-  travel: 30
-  step: 2
+    min: [-31.97, -17.97, 3.03]
+    max: [31.97, 17.97, 59.97]
+  max_volume: 0.002
+  bodies: [box]
 - type: enclosed
   name: block_enclosed
   note: req 4
@@ -42,7 +43,7 @@ checks:
     min: [-32, -18, 3]
     max: [32, 18, 20]
   bodies: [box, lid]
-  spacing: 1.0
+  spacing: 0.25
 - type: insertion
   name: lid_slides_off
   note: req 5
@@ -51,7 +52,12 @@ checks:
   direction: [1, 0, 0]
   travel: 90
   step: 1
-  max_overlap: 0.1
+  max_overlap: 0.001
+- type: slide_clear
+  name: lid_never_touches
+  note: req 5
+  mover: lid
+  obstacles: [box]
 - {type: clearance, name: lid_gap, note: req 6, a: box, b: lid, min_gap: 0.099}
 - type: blocked
   name: lid_stopped_back
@@ -59,47 +65,47 @@ checks:
   mover: lid
   obstacle: box
   offset: [-1, 0, 0]
-  min_overlap: 0.2
+  min_overlap: 5
 - type: blocked
   name: lid_stopped_left
   note: req 7
   mover: lid
   obstacle: box
   offset: [0, 1, 0]
-  min_overlap: 0.2
+  min_overlap: 5
 - type: blocked
   name: lid_stopped_right
   note: req 7
   mover: lid
   obstacle: box
   offset: [0, -1, 0]
-  min_overlap: 0.2
+  min_overlap: 5
 - type: blocked
   name: lid_stopped_down
   note: req 7
   mover: lid
   obstacle: box
   offset: [0, 0, -1]
-  min_overlap: 0.2
+  min_overlap: 5
 - type: blocked
   name: lid_held_down
   note: req 7
   mover: lid
   obstacle: box
   offset: [0, 0, 1]
-  min_overlap: 1.0
+  min_overlap: 3
   regions:
   - kind: box
     min: [-41, -26, 0]
-    max: [0, 0, 35]
+    max: [-15, 0, 35]
   - kind: box
     min: [-41, 0, 0]
-    max: [0, 26, 35]
+    max: [-15, 26, 35]
   - kind: box
-    min: [0, -26, 0]
+    min: [15, -26, 0]
     max: [41, 0, 35]
   - kind: box
-    min: [0, 0, 0]
+    min: [15, 0, 0]
     max: [41, 26, 35]
 - {type: min_wall, name: box_min_wall, note: req 8, body: box, thickness: 1.5}
 - {type: min_wall, name: lid_min_wall, note: req 8, body: lid, thickness: 1.5}
@@ -111,21 +117,16 @@ checks:
     min: [-32, -18, 3]
     max: [32, 18, 20]
   bodies: [box]
-  spacing: 1.0
+  spacing: 0.25
   faces: [-x, +x, -y, +y, -z]
-- type: insertion
+- type: slide_clear
   name: lid_clears_block
   note: req 10
   mover: lid
-  obstacles: []
   obstacle_regions:
   - kind: box
-    min: [-32, -18, 3]
-    max: [32, 18, 20]
-  direction: [1, 0, 0]
-  travel: 90
-  step: 1
-  max_overlap: 0.1
+    min: [-31.97, -17.97, 3.03]
+    max: [31.97, 17.97, 19.97]
 - type: contained
   name: no_gaps
   note: req 11
@@ -134,15 +135,17 @@ checks:
     kind: box
     min: [-32, -18, 3]
     max: [32, 18, 20]
-  ball: 3.4
-  cell: 0.4
+  ball: 2.6
+  cell: 0.2
+- {type: min_gap, name: box_slits, note: req 13, gap: 0.9, body: box}
+- {type: min_gap, name: lid_slits, note: req 13, gap: 0.9, body: lid}
 - type: section_area
   name: foot_-x-y
   note: req 12
   body: box
   axis: z
-  lo: 0.05
-  hi: 0.05
+  lo: 0.005
+  hi: 0.005
   min_area: 19.5
   region:
     kind: box
@@ -153,8 +156,8 @@ checks:
   note: req 12
   body: box
   axis: z
-  lo: 0.05
-  hi: 0.05
+  lo: 0.005
+  hi: 0.005
   min_area: 19.5
   region:
     kind: box
@@ -165,8 +168,8 @@ checks:
   note: req 12
   body: box
   axis: z
-  lo: 0.05
-  hi: 0.05
+  lo: 0.005
+  hi: 0.005
   min_area: 19.5
   region:
     kind: box
@@ -177,8 +180,8 @@ checks:
   note: req 12
   body: box
   axis: z
-  lo: 0.05
-  hi: 0.05
+  lo: 0.005
+  hi: 0.005
   min_area: 19.5
   region:
     kind: box

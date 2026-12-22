@@ -75,21 +75,75 @@ checks:
     outward: [0, 0, 1]
     diameter: 8
   min_bore: 5.9
+  min_separation: 2.45
 - type: region_empty
   name: bolt_clear
   note: req 6
   region:
     kind: cylinder
-    start: [0, 0, 0]
-    end: [0, 0, 30]
+    start: [0, -6, 0]
+    end: [0, -6, 30]
     diameter: 6.4
 - type: region_solid
   name: bolt_base
   note: req 6
   region:
     kind: tube
-    start: [0, 0, 0]
-    end: [0, 0, 5]
+    start: [0, -6, 0]
+    end: [0, -6, 5]
     inner_diameter: 6.8
     outer_diameter: 11.6
+- type: seat
+  name: bolt_seat
+  note: req 6
+  start: [0, -6, 0]
+  end: [0, -6, 31]
+  inner_diameter: 7
+  outer_diameter: 10
+  min_height: 4.95
+  clear_diameter: 10.9
 - {type: min_wall, name: min_wall, note: req 7, thickness: 2.5}
+- type: section_area
+  name: foot_-x-y
+  note: req 8
+  axis: z
+  lo: 0.05
+  hi: 0.05
+  min_area: 19.5
+  region:
+    kind: box
+    min: [-30, -20, -1]
+    max: [-15, -8, 1]
+- type: section_area
+  name: foot_-x+y
+  note: req 8
+  axis: z
+  lo: 0.05
+  hi: 0.05
+  min_area: 19.5
+  region:
+    kind: box
+    min: [-30, 8, -1]
+    max: [-15, 20, 1]
+- type: section_area
+  name: foot_+x-y
+  note: req 8
+  axis: z
+  lo: 0.05
+  hi: 0.05
+  min_area: 19.5
+  region:
+    kind: box
+    min: [15, -20, -1]
+    max: [30, -8, 1]
+- type: section_area
+  name: foot_+x+y
+  note: req 8
+  axis: z
+  lo: 0.05
+  hi: 0.05
+  min_area: 19.5
+  region:
+    kind: box
+    min: [15, 8, -1]
+    max: [30, 20, 1]

@@ -1,7 +1,7 @@
 import math
 
 import pytest
-from build123d import Box, Compound, Cone, Cylinder, Pos, Rot
+from build123d import Box, Compound, Cone, Cylinder, Plane, Pos, Rot, Solid
 
 from cadbench import geometry as g
 from cadbench.checks import hardened
@@ -334,3 +334,196 @@ def test_load_path_no_connection_and_bypass():
     # Material that does not touch a load region is not a source, however large.
     nowhere = load([P(100, 100, 100, 101, 101, 101)], [BOTTOM])
     assert bad(nowhere, part=box(0, 0, 0, 10, 20, 35)).diagnostics[0].actual == 0
+
+
+# ---------------------------------------------------------------- enclosed faces, obstacles, region
+def test_enclosed_faces_subset():
+    open_top = box(-6, -6, -6, 6, 6, 6) - box(-5, -5, -5, 5, 5, 7)
+    check = {"type": "enclosed", "region": P(-5, -5, -5, 5, 5, 5), "bodies": ["box"]}
+    bad(check, box=open_top)
+    ok({**check, "faces": ["-x", "+x", "-y", "+y", "-z"]}, box=open_top)
+    d = bad({**check, "faces": ["+z"]}, box=open_top).diagnostics[0]
+    assert "+z" in d.message and d.actual == 1
+
+
+def test_insertion_obstacle_regions():
+    check = {
+        "type": "insertion", "mover": P(-1, -1, 0, 1, 1, 2), "direction": (0, 0, 1),
+        "travel": 10, "obstacles": [], "obstacle_regions": [P(5, 5, 0, 6, 6, 20)],
+    }
+    ok(check)
+    wall = {**check, "obstacle_regions": [P(-5, -5, 8, 5, 5, 9)]}
+    d = bad(wall).diagnostics[0]
+    assert "fixed box" in d.message and d.location[2] == pytest.approx(8.5, abs=0.6)
+    d = bad({**wall, "obstacles": ["part"]}, part=box(20, 20, 0, 22, 22, 2)).diagnostics[0]
+    assert "fixed box" in d.message and "'part'" not in d.message
+
+
+def test_section_area_region():
+    # Two bars; only the one inside the region counts.
+    part = box(0, 0, 0, 10, 10, 10) + box(20, 0, 0, 40, 10, 10) + box(10, 4, 0, 20, 6, 2)
+    check = {"type": "section_area", "axis": "z", "lo": 5, "hi": 5, "min_area": 99}
+    left = P(-1, -1, 0, 11, 11, 10)
+    ok({**check, "region": left}, part=part)
+    d = bad({**check, "region": left, "min_area": 150}, part=part).diagnostics[0]
+    assert d.actual == pytest.approx(100) and "inside the box" in d.message
+    ok({**check, "min_area": 150}, part=part)
+    ok({**check, "lo": 0, "hi": 10, "region": left}, part=part)
+    assert bad({**check, "region": P(100, 0, 0, 110, 10, 10)}, part=part).diagnostics[0].actual == 0
+
+
+# ---------------------------------------------------------------- seat: slivers and clearance
+def sliver(height, fraction=0.03):
+    """A thin wedge of the annulus standing on the seat, `fraction` of its area."""
+    ring = cyl(0, 0, 5, 5 + height, 7) - cyl(0, 0, 5, 5 + height, 4.8)
+    wedge = Solid.make_cylinder(5, height, Plane(origin=(0, 0, 5)), 360 * fraction)
+    return ring & wedge
+
+
+@pytest.mark.parametrize("end", [5.1, 12, 60])
+def test_seat_clean_with_little_or_much_travel(end):
+    assert ok({**SEAT, "end": (0, 0, end)}, part=WALL).metrics["c"] == pytest.approx(4)
+
+
+@pytest.mark.parametrize("end", [8, 12, 60, 300])
+def test_seat_sliver_is_not_diluted_by_a_long_tube(end):
+    d = bad({**SEAT, "end": (0, 0, end)}, part=WALL + sliver(2)).diagnostics[0]
+    assert "not one flat face" in d.message, d.message
+
+
+def test_seat_max_above_is_used():
+    ok({**SEAT, "max_above": 0.05}, part=WALL + sliver(2))
+
+
+def test_seat_clear_diameter():
+    check = {**SEAT, "clear_diameter": 10}
+    ok(check, part=WALL)
+    # A boss that stays outside the seat ring but inside the tool column.
+    boss = box(4, -2, 5, 7, 2, 9)
+    ok(SEAT, part=WALL + boss)
+    d = bad(check, part=WALL + boss).diagnostics[0]
+    assert "obstructed" in d.message and d.location[0] > 4
+    ok({**check, "clear_diameter": 7.5}, part=WALL + boss)
+
+
+# ---------------------------------------------------------------- passage separation
+def straight(y0, bore=8, outer_cut=True):
+    """A 40 x 30 x 30 block, bore along x at y=0 z=15, with the +y/+z edge region notched away
+    from y0 on, so the inside corner of the notch is near the bore."""
+    part = box(-20, -15, 0, 20, 15, 30) - Pos(0, 0, 15) * Rot(0, 90, 0) * Cylinder(bore / 2, 40)
+    return part - box(-8, y0, y0 + 15, 8, 16, 31) if outer_cut else part
+
+
+SEPARATED = {
+    "type": "passage", "min_bore": 6, "min_separation": 2.5,
+    "ports": [
+        {"name": "A", "center": (-20, 0, 15), "outward": (-1, 0, 0), "diameter": 8},
+        {"name": "B", "center": (20, 0, 15), "outward": (1, 0, 0), "diameter": 8},
+    ],
+}
+
+
+def test_passage_separation_thin_diagonal_to_a_corner():
+    corner = (4 + 1.7) / math.sqrt(2)  # inside corner 1.7 mm from the bore, along the diagonal
+    part = straight(corner)
+    d = bad(SEPARATED, part=part).diagnostics[0]
+    assert d.actual == pytest.approx(1.7, abs=0.01) and d.location is not None
+    assert d.location[1] > 2 and d.location[2] > 17 and "1.70 mm" in d.message
+    ok({**SEPARATED, "min_separation": None}, part=part)
+    ok({**SEPARATED, "min_separation": 1.6}, part=part)
+
+
+def test_passage_separation_well_buried():
+    ok(SEPARATED, part=straight(0, outer_cut=False))
+    ok(SEPARATED, part=straight(8))
+    # The rim of an 8 mm port under a 15 mm cap is about 3.5 mm from the outside.
+    ok({**SEPARATED, "min_separation": 3.45}, part=straight(0, outer_cut=False))
+
+
+def test_passage_separation_counts_bolt_holes_as_outside():
+    part = straight(0, outer_cut=False)
+    d = bad(SEPARATED, part=part - cyl(0, 7, 0, 30, 4)).diagnostics[0]
+    assert d.actual == pytest.approx(1, abs=0.01)
+    # A blind hole beside a port, cut off from the rest of the outside by the port cap.
+    blind = Pos(-17, 6.5, 15) * Rot(0, 90, 0) * Cylinder(1.5, 6)
+    d = bad(SEPARATED, part=part - blind).diagnostics[0]
+    assert d.actual == pytest.approx(1, abs=0.01)
+
+
+# ---------------------------------------------------------------- contained
+CONTAINED = {"type": "contained", "bodies": ["box"], "region": P(-5, -5, -5, 5, 5, 5), "ball": 3}
+SHELL = box(-7, -7, -7, 7, 7, 7) - box(-5, -5, -5, 5, 5, 5)
+
+
+def test_contained_closed_box_and_narrow_slot():
+    assert ok(CONTAINED, box=SHELL).metrics["c"] == 0
+    ok(CONTAINED, box=SHELL - box(-0.5, -4, 4, 0.5, 4, 8))
+    ok({**CONTAINED, "bodies": ["box", "lid"]}, box=SHELL - box(-7, -7, 5, 7, 7, 8),
+       lid=box(-7, -7, 5, 7, 7, 7))
+
+
+def test_contained_hole_lets_ball_out():
+    d = bad(CONTAINED, box=SHELL - cyl(0, 0, 4, 8, 5)).diagnostics[0]
+    assert "not contained" in d.message and d.location[2] == pytest.approx(5, abs=0.6)
+    assert abs(d.location[0]) < 1.5 and abs(d.location[1]) < 1.5
+
+
+# ---------------------------------------------------------------- stiffness
+def stiff(clamp, loads, **kw):
+    return {
+        "type": "stiffness", "clamps": [clamp], "loads": loads, "force": 10,
+        "youngs_modulus": 2000, "poissons_ratio": 0.0, "max_deflection": 4, **kw,
+    }
+
+
+BEAM = box(0, 0, 0, 40, 4, 6)
+CANTILEVER = stiff(P(-1, -1, -1, 0, 5, 7), [P(40, -1, -1, 41, 5, 7)])
+
+
+def test_stiffness_cantilever_matches_beam_theory():
+    check = HardenedContract(task="t", checks=[{"name": "c", **CANTILEVER}]).checks[0]
+    deflection, _ = hardened._deflections(check, BEAM)
+    shear = 10 * 40 / (5 / 6 * 1000 * 24)
+    assert deflection[0, 2] == pytest.approx(10 * 40**3 / (3 * 2000 * 4 * 6**3 / 12) + shear, rel=0.1)
+    weak = 10 * 40**3 / (3 * 2000 * 6 * 4**3 / 12) + shear
+    assert deflection[0, 1] == pytest.approx(weak, rel=0.1)
+    assert ok(CANTILEVER, part=BEAM).metrics["c"] == deflection.max()
+    d = bad({**CANTILEVER, "max_deflection": 1}, part=BEAM).diagnostics[0]
+    assert "along y" in d.message and d.location[0] == pytest.approx(40)
+
+
+def test_stiffness_block_passes_and_folded_spring_fails():
+    check = stiff(P(-1, -1, -1, 21, 11, 0), [P(-1, -1, 20, 21, 11, 21)], max_deflection=0.1)
+    ok(check, part=box(0, 0, 0, 20, 10, 20))
+    spring = box(0, 0, 0, 20, 10, 2)
+    for k in range(3):
+        x = (18, 20) if k % 2 == 0 else (0, 2)
+        spring += box(x[0], 0, 2 + 6 * k, x[1], 10, 6 + 6 * k)  # post at alternate ends
+        spring += box(0, 0, 6 + 6 * k, 20, 10, 8 + 6 * k)
+    d = bad(check, part=spring).diagnostics[0]
+    assert d.actual > 0.1 and "deflection" in d.message
+
+
+@pytest.mark.parametrize(
+    "load_region, part, word",
+    [
+        (P(49, -1, -1, 51, 5, 7), Compound([BEAM, box(45, 0, 0, 50, 4, 6)]), "not connected"),
+        (P(60, 0, 0, 61, 4, 6), BEAM, "no material"),
+    ],
+    ids=["detached", "empty"],
+)
+def test_stiffness_load_not_held(load_region, part, word):
+    report = bad({**CANTILEVER, "loads": [load_region]}, part=part)
+    assert word in report.diagnostics[0].message and "c" not in report.metrics
+
+
+def test_stiffness_clamp_problems():
+    assert "clamp" in bad({**CANTILEVER, "clamps": [P(90, 0, 0, 91, 1, 1)]}, part=BEAM).diagnostics[0].message
+    line = bad({**CANTILEVER, "clamps": [P(0, -1, 0, 0, 5, 0)]}, part=BEAM)
+    assert "swing" in line.diagnostics[0].message
+
+
+def test_stiffness_solver_failure_is_not_a_pass(monkeypatch):
+    monkeypatch.setattr(hardened, "cg", lambda A, b, **k: (b * 0, 1))
+    d = bad(CANTILEVER, part=BEAM).diagnostics[0]
+    assert "did not converge" in d.message

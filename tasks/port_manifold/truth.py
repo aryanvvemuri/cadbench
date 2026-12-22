@@ -70,11 +70,28 @@ def judge(steps):
     v.m["ball_mm"] = best = widest_ball(room, [g.index(np.array(c, float) - 4.1 * np.array(n, float)) for c, n in PORTS.values()])
     v.need(best >= 5.6, f"largest ball that rolls between all ports is about {best:.1f} mm")
 
-    jam = t.hit(b.man, t.cyl([0, 0, -1], [0, 0, 31], 6.2))
+    jam = t.hit(b.man, t.cyl([0, -6, -1], [0, -6, 31], 6.2))
     v.need(jam < 0.5, f"bolt does not pass ({jam:.1f} mm^3 in the way)")
-    ring = t.cyl([0, 0, 0.1], [0, 0, 4.8], 11.2) - t.cyl([0, 0, -1], [0, 0, 6], 7.0)
+    ring = t.cyl([0, -6, 0.1], [0, -6, 4.8], 11.2) - t.cyl([0, -6, -1], [0, -6, 6], 7.0)
     fill = t.hit(b.man, ring) / ring.volume()
     v.need(fill > 0.97, f"bolt hole base only {fill:.0%} solid")
+
+    top, spread = t.flat_height(b.mesh, [0, -6, 0], [0, 0, 1], (3.6, 4.0, 4.4, 4.9), 40)
+    v.need(spread < 0.3, f"bolt head has no flat seat (heights differ by {spread:.2f} mm)")
+    if np.isfinite(top):
+        v.m["bolt_seat_mm"] = top
+        v.need(top >= 4.8, f"bolt head seat only {top:.1f} mm up, needs 5")
+        clash = t.hit(b.man, t.cyl([0, -6, top + 0.1], [0, -6, 60], 10.7))
+        v.need(clash < 1, f"bolt head or driver path blocked ({clash:.1f} mm^3)")
+        if top > 1:
+            under = t.cyl([0, -6, 0.1], [0, -6, top - 0.1], 9.9) - t.cyl([0, -6, -1], [0, -6, top], 7.0)
+            fill = t.hit(b.man, under) / under.volume()
+            v.need(fill > 0.97, f"material under the bolt head only {fill:.0%} solid")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            q = t.box([min(15 * sx, 31 * sx), min(8 * sy, 21 * sy), 0], [max(15 * sx, 31 * sx), max(8 * sy, 21 * sy), 0.1])
+            foot = t.hit(b.man, q) / 0.1
+            v.need(foot >= 19, f"does not sit on corner {'-+'[sx > 0]}x {'-+'[sy > 0]}y ({foot:.0f} mm^2)")
 
     w, n, where = t.thin_spots(g, b.mesh, 2.3)
     if n >= 10:

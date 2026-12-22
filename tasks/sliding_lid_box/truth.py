@@ -49,6 +49,21 @@ def judge(steps):
             # one lone ray can slip through a mesh seam; an opening cannot be that small
             v.need(miss.sum() <= 1, f"opening towards {'-+'[side > 0]}{'xyz'[ax]} ({miss.mean():.1%} of the view)")
 
+            if (ax, side) != (2, 1):
+                miss = ~np.isfinite(t.cast(box.mesh, p, d))
+                v.need(miss.sum() <= 1, f"box alone is open towards {'-+'[side > 0]}{'xyz'[ax]} ({miss.mean():.1%} of the view)")
+
+    c, at = max((t.hit(lid.man.translate((x, 0, 0)), block), x) for x in np.arange(0, 90.01, 0.5))
+    v.need(c < 1, f"lid hits the block after sliding {at:.1f} mm ({c:.1f} mm^3)")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            q = t.box([min(20 * sx, 41 * sx), min(10 * sy, 26 * sy), 0], [max(20 * sx, 41 * sx), max(10 * sy, 26 * sy), 0.1])
+            foot = t.hit(box.man, q) / 0.1
+            v.need(foot >= 19, f"box does not stand on corner {'-+'[sx > 0]}x {'-+'[sy > 0]}y ({foot:.0f} mm^2)")
+    ball = escape_ball(both)
+    v.m["escape_ball_mm"] = ball
+    v.need(ball < 3.4, f"a {ball:.1f} mm ball can get out of the closed box")
+
     lo, hi = lid.mesh.bounds
     mid = (lo[2] + hi[2]) / 2
     # edge that stays down -> (point on the axis, rotation per degree) lifting the far edge
@@ -98,6 +113,24 @@ def judge(steps):
             v.m[f"{name}_thin_wall_mm"] = w
             v.need(False, f"{name}: wall about {w:.1f} mm thick near {at}")
     return TruthVerdict(ok=not v.reasons, reasons=v.reasons, measurements=v.m)
+
+
+def escape_ball(both, h=0.3) -> float:
+    """Largest ball that can travel from the block's space to the outside, closed."""
+    lo, hi = np.array([-46.0, -31, -6]), np.array([46.0, 31, 36])
+    g = t.voxels(both, lo, hi, h)
+    room = 2 * (t.ndi.distance_transform_edt(~g.solid) - 0.5) * h
+    a, b = g.index(LO), g.index(HI)
+    small, big = 0.0, 8.0
+    while big - small > 0.1:
+        d = (small + big) / 2
+        lab, _ = t.ndi.label(room >= d)
+        inner = np.unique(lab[a[0]:b[0], a[1]:b[1], a[2]:b[2]])
+        if lab[0, 0, 0] and lab[0, 0, 0] in inner:
+            small = d
+        else:
+            big = d
+    return small
 
 
 def wiggle(clash, pivot, step=0.15, deg=0.5, limit=3.0, max_tilt=8.0):

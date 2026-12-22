@@ -282,7 +282,7 @@ class SeatCheck(_Check):
 
     Tube(inner_diameter, outer_diameter) from `start` (inside the wall) to `end` (outside).
     Let h = filled volume / tube cross-section area. The tube must be >= 98% filled from
-    start to h-0.15 and <= `max_above` filled from h+0.15 to end, and h must be >= min_height.
+    start to h-0.15. Material from h+0.15 to end, divided by at most 2 mm of tube, must be <= `max_above`, and h must be >= min_height.
     Slopes, ledges, holes in the seat and floating material all fail.
     """
 

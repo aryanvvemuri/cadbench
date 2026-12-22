@@ -44,12 +44,33 @@ def judge(steps):
     v.m["load_area_mm2"] = area
     v.need(area >= 114, f"only {area:.0f} mm^2 carries load between screws and foot")
 
+    if v.reasons:
+        v.m["stiffness_checked"] = 0.0  # already wrong; skip the slow solve
+    else:
+        push = deflection(b, 1.0)
+        if 0.5 < push < 2.5:  # near the limit: refine
+            push = deflection(b, 0.75)
+        v.m["deflection_mm"] = push
+        v.need(push < 1.1, f"not rigid: 20 N on a screw hole moves it {push:.1f} mm")
+
     g = t.voxels(b.mesh, [-35.5, -0.5, -0.5], [35.5, 45.5, 60.5], 0.25)
     w, n, at = t.thin_spots(g, b.mesh, 2.8)
     if n >= 10:
         v.m["thin_wall_mm"] = w
         v.need(False, f"wall about {w:.1f} mm thick near {at}")
     return TruthVerdict(ok=not v.reasons, reasons=v.reasons, measurements=v.m)
+
+
+def deflection(b, h) -> float:
+    g = t.voxels(b.mesh, [-36, -1.5, -1.5], [36, 46.5, 61.5], h)
+
+    def clamp(p):
+        return (np.min([np.hypot(p[:, 0] - x, p[:, 1] - y) for x, y in BOLTS.values()], axis=0) <= 5) & (p[:, 2] <= 4.01)
+
+    def patch(x, z):
+        return lambda p: (np.hypot(p[:, 0] - x, p[:, 2] - z) <= 4.5) & (p[:, 1] <= 4.01)
+
+    return max(t.deflections(g, clamp, {k: patch(*c) for k, c in SCREWS.items()}, 20, 2000, 0.35).values())
 
 
 def fastener(v, b, name, c, n, shank, driver, far, r_wall, r_head):

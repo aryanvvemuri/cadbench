@@ -166,3 +166,29 @@ checks:
   cell: 0.5
   min_area: 114
 - {type: min_wall, name: min_wall, note: req 8, thickness: 3}
+- type: stiffness
+  name: stiffness
+  note: req 9
+  clamps:
+  - kind: cylinder
+    start: [-25, 25, -0.01]
+    end: [-25, 25, 4.01]
+    diameter: 10
+  - kind: cylinder
+    start: [25, 25, -0.01]
+    end: [25, 25, 4.01]
+    diameter: 10
+  loads:
+  - kind: cylinder
+    start: [-15, -0.01, 35]
+    end: [-15, 4.01, 35]
+    diameter: 9
+  - kind: cylinder
+    start: [15, -0.01, 35]
+    end: [15, 4.01, 35]
+    diameter: 9
+  force: 20
+  youngs_modulus: 2000
+  poissons_ratio: 0.35
+  max_deflection: 1.05
+  cell: 1.0

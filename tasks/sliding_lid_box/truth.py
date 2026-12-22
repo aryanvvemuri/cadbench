@@ -118,7 +118,7 @@ def judge(steps):
             v.m[f"{name}_thin_wall_mm"] = w
             v.need(False, f"{name}: wall about {w:.1f} mm thick near {at}")
         v.m[f"{name}_slit_mm2"] = cut = t.slit_area(b.mesh)
-        v.need(cut < 400, f"{name}: nearly cut in two by a narrow slit ({cut:.0f} mm^2 of facing surface)")
+        v.need(cut < 150, f"{name}: nearly cut in two by a narrow slit ({cut:.0f} mm^2 of facing surface)")
     return TruthVerdict(ok=not v.reasons, reasons=v.reasons, measurements=v.m)
 
 

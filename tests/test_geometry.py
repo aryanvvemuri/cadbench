@@ -163,16 +163,16 @@ def test_section_window():
 def test_open_mesh_is_retried_finer(monkeypatch):
     real, seen = g._mesh, []
 
-    def flaky(shape, linear, angular):
+    def flaky(shape, linear, angular, weld):
         seen.append(linear)
         if linear > 0.015:
             raise g.MeshingError("open")
-        return real(shape, linear, angular)
+        return real(shape, linear, angular, weld)
 
     monkeypatch.setattr(g, "_mesh", flaky)
     assert g.to_mesh(Box(2, 2, 2)).is_watertight and seen == [0.05, 0.02, 0.01]
 
-    def broken(shape, linear, angular):
+    def broken(shape, linear, angular, weld):
         raise g.MeshingError("open")
 
     monkeypatch.setattr(g, "_mesh", broken)

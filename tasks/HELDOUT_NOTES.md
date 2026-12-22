@@ -1,3 +1,41 @@
+# Version 3
+
+Written by agents who saw only the prompt and rubric, judged once by the contract as it stood, in
+this order. "First try" is that first judgement; nothing below counts a part again after a fix.
+
+| Set | Parts | Contract, first try | Truth, first try |
+|---|---|---|---|
+| `heldout_d` (all tasks) | 24 broken, 15 correct | 39 of 39 | 37 of 39 |
+| `heldout_e` boxes and manifolds (slits, tiny leaks) | 8 broken, 2 correct | 10 of 10 | 10 of 10 |
+| `heldout_e` brackets, `heldout_f` manifolds (wavy and spline shapes) | 7 correct | 6 of 7 | 6 of 7 |
+| `heldout_f` brackets and boxes, `heldout_g` manifolds (wall rule) | 9 broken, 10 correct | 18 of 19 | 19 of 19 |
+| `heldout_h` manifolds (narrow passages) | 3 broken, 3 correct | 6 of 6 | 6 of 6 |
+| **Total** | **44 broken, 37 correct** | **44 of 44, 35 of 37** | **42 of 44, 36 of 37** |
+
+The contract never accepted a broken part. Its two mistakes were correct manifolds it rejected.
+
+What was changed, in order:
+
+1. Truth missed a lid nearly cut in two by a slanted slit (limit 400 mm^2 of facing surface, now 150)
+   and a 0.15 mm pinhole to the bolt hole (new test with the ports plugged). Checked on `heldout_e`.
+2. The contract rejected `corrugated_thin_wall` partly for a wrong reason: the kernel's volume of a
+   wavy solid is about 1 % off, which looked like a failed boolean. Volumes are now measured again
+   on a mesh. The part is counted as right above, since it is broken and its wall check also failed.
+3. `lofted_body_curved_chamber` was rejected: edges of 34-35 degrees counted as thin walls, and truth
+   crashed on needle-thin triangles. Faces now count as a wall within 30 degrees of parallel, and the
+   prompts say edges of 35 degrees or more are not walls. Checked on the wall rule set.
+4. `spline_pipes_into_bore` was rejected: nodes closer than 1e-5 mm were welded together, then a
+   sliver where two passages graze read as a 0 mm bore. Smaller weld distances are tried as a
+   fallback, and less than 1 mm^2 of such surface is ignored. Checked on `heldout_h`.
+
+`heldout_f/export_fault/spline_horn_passages.py` is not scored. It is valid when built, but the STEP
+round trip replaces a sphere patch by its complement, so the file the grader sees is not a valid
+solid. Its author changed the sphere poles; that version (`spline_horn_passages_v2.py`) is the one
+counted above. A model run that fails this way should be reported apart, not as a wrong part.
+
+Because each fix followed a hidden part, the parts in rows 1, 3 and 4 are now known parts. Only the
+last row was judged by the final contract without any later change.
+
 # Held-out parts, version 2
 
 Sonnet agents wrote all version 2 held-out parts from the prompts and rubrics only. Each count is the result when that set was first run.

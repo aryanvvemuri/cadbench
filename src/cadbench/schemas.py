@@ -294,13 +294,16 @@ class PassageCheck(_Check):
       - points 1 mm inside each port must all fall in ONE void solid
       - that void solid must not be the exterior one (otherwise: leak)
       - no other enclosed void may exist when `forbid_trapped`
-      - opposed-wall ray distance inside the void is >= `min_bore` (same method as MinWall)
+      - opposed-wall ray distance inside the void is >= `min_bore`; at least `min_area` mm^2 of
+        surface must be too close: slivers where two bores graze each other do not count. Pair
+        it with BallPathCheck, which catches a narrow spot of any size.
     """
 
     type: Literal["passage"]
     body: str = "part"
     ports: list[Port]
     min_bore: float
+    min_area: float = 1.0
     forbid_trapped: bool = True
     # Exact B-rep distance from the passage void to the outside void, in any direction. For this
     # test each port is capped by a disc `separation_cap` wide reaching past the bounding box.
@@ -312,7 +315,7 @@ class MinWallCheck(_Check):
     """No sampled wall is thinner than `thickness`. Evidence, not proof.
 
     Shoot rays inward from face samples; count a hit only if the exit normal is opposed
-    (dot < -0.7) so sharp edges are not reported as thin walls.
+    (dot < -0.87, faces within 30 degrees of parallel) so sharp edges are not reported as thin walls.
     At least `min_area` mm^2 of surface must be too thin: tiny slivers where bores blend together
     are not walls.
     Also fails when a ball of 0.9 * thickness, rolled everywhere it fits inside the body, leaves
@@ -326,7 +329,7 @@ class MinWallCheck(_Check):
     tol: float = 0.05
     samples: int = 20000
     min_area: float = 1.0
-    max_reach: float = 0.7
+    max_reach: float = 1.3
     core_cell: float = 0.1
 
 

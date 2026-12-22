@@ -67,6 +67,12 @@ def signed_volume(raw) -> float:
     return float(props.Mass())
 
 
+def mesh_volume(raw) -> float:
+    """Volume from a fine triangle mesh. The kernel's own integration can be 0.1 % or more off on
+    solids with wavy spline faces, and differently so once a boolean has re-cut those faces."""
+    return float(sum(to_mesh(Solid(s), linear=0.01, angular=0.1).volume for s in raw_solids(raw)))
+
+
 def centroid(shapes: list) -> Vec | None:
     total, acc = 0.0, np.zeros(3)
     for s in shapes:
@@ -125,12 +131,22 @@ def common_solids(a: Shape, b: Shape) -> list:
             # An empty or partial common is only believed if a−b accounts for the rest of a.
             cut = boolean(BRepAlgoAPI_Cut, x, y, "cut")
             vd = sum(signed_volume(s) for s in raw_solids(cut))
-            if not abs(vd + vc - vx) <= tol:
+            if not abs(vd + vc - vx) <= tol and not _adds_up(x, common, cut):
                 raise GeometryError(
                     f"inconsistent boolean: |a-b| {vd:.6g} + |a&b| {vc:.6g} != |a| {vx:.6g}"
                 )
             out.extend(common)
     return out
+
+
+def _adds_up(x, common: list, cut) -> bool:
+    """Second opinion on |x| = |common| + |cut|, by triangle meshes."""
+    try:
+        whole = mesh_volume(x)
+        parts = sum(mesh_volume(s) for s in common) + mesh_volume(cut)
+    except MeshingError:
+        return False
+    return abs(parts - whole) <= max(0.3, 3e-5 * whole)
 
 
 def compound_of(solids: list) -> Compound:
@@ -302,20 +318,22 @@ def to_mesh(shape: Shape, linear: float = 0.05, angular: float = 0.2) -> trimesh
     """Watertight, outward-oriented triangle mesh with merged vertices.
 
     The kernel sometimes fails on a face, or leaves cracks between faces, of a sound solid at one
-    tolerance but not at another, so other tolerances are tried before the part is blamed.
+    tolerance but not at another, so other tolerances are tried before the part is blamed. Where
+    two curves run nearly tangent, distinct nodes can be closer than the usual weld distance, so
+    smaller ones follow.
     """
     first = None
-    for lin, ang in ((linear, angular), (0.02, 0.15), (0.01, 0.1), (0.005, 0.1), (0.003, 0.05)):
-        if lin > linear:
-            continue
+    steps = ((linear, angular), (0.02, 0.15), (0.01, 0.1), (0.005, 0.1), (0.003, 0.05))
+    steps = [s for s in steps if s[0] <= linear]
+    for weld, (lin, ang) in [(1e-5, s) for s in steps] + [(w, s) for s in steps for w in (1e-6, 1e-7)]:
         try:
-            return _mesh(shape, lin, ang)
+            return _mesh(shape, lin, ang, weld)
         except MeshingError as exc:
             first = first or exc
     raise first
 
 
-def _mesh(shape: Shape, linear: float, angular: float) -> trimesh.Trimesh:
+def _mesh(shape: Shape, linear: float, angular: float, weld: float = 1e-5) -> trimesh.Trimesh:
     raw = BRepBuilderAPI_Copy(shape.wrapped, True, False).Shape()
     BRepMesh_IncrementalMesh(raw, linear, False, angular, False)
     vertices: list = []
@@ -342,8 +360,8 @@ def _mesh(shape: Shape, linear: float, angular: float) -> trimesh.Trimesh:
         raise MeshingError("meshing produced no triangles")
     v = np.array(vertices, float)
     f = np.array(faces, np.int64)
-    # Weld nodes closer than 1e-5 (shared edges are discretised once per face).
-    pairs = cKDTree(v).query_pairs(1e-5, output_type="ndarray")
+    # Weld nodes closer than `weld` (shared edges are discretised once per face).
+    pairs = cKDTree(v).query_pairs(weld, output_type="ndarray")
     graph = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(len(v), len(v)))
     _, labels = connected_components(graph, directed=False)
     _, first = np.unique(labels, return_index=True)
@@ -358,10 +376,12 @@ def _mesh(shape: Shape, linear: float, angular: float) -> trimesh.Trimesh:
 
 
 def wall_rays(
-    mesh: trimesh.Trimesh, samples: int, seed: int = 0, with_area: bool = False
+    mesh: trimesh.Trimesh, samples: int, seed: int = 0, with_area: bool = False, opposed: float = -0.7
 ) -> tuple[np.ndarray, ...]:
     """All opposed-wall hits as (start points, hit points, distances[, surface area each stands
-    for: its triangle's area shared equally among the rays shot from that triangle])."""
+    for: its triangle's area shared equally among the rays shot from that triangle]).
+
+    Two walls are opposed when the dot product of their outward normals is below `opposed`."""
     eps = 1e-4
     normals, areas = mesh.face_normals, mesh.area_faces
     # Slivers (seams, tangent joints) have meaningless normals: neither shoot from nor count them.
@@ -382,7 +402,7 @@ def wall_rays(
     origins = points + directions * eps
     hit = np.asarray(mesh.ray.intersects_first(origins, directions))
     ok = (hit >= 0) & (hit != index) & usable[hit]
-    ok[ok] = np.einsum("ij,ij->i", normals[index[ok]], normals[hit[ok]]) < -0.7
+    ok[ok] = np.einsum("ij,ij->i", normals[index[ok]], normals[hit[ok]]) < opposed
     points, origins, directions, hit, share = points[ok], origins[ok], directions[ok], hit[ok], share[ok]
     n_hit = normals[hit]
     t = np.einsum("ij,ij->i", mesh.triangles[hit][:, 0] - origins, n_hit) / np.einsum(
@@ -404,7 +424,8 @@ def thinnest_wall(
 
     Samples are area-weighted PLUS at least one per triangle group so small thin features are
     not missed. Deterministic for a given seed. Returns (inf, None) if nothing qualifies."""
-    points, _, distance, area = wall_rays(mesh, samples, seed, with_area=True)
+    # Faces that meet at more than 30 degrees form an edge, not a wall.
+    points, _, distance, area = wall_rays(mesh, samples, seed, with_area=True, opposed=-0.87)
     if not len(distance):
         return float("inf"), None
     i = int(np.argmin(distance))  # argmin returns the first NaN if any

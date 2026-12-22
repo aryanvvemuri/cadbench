@@ -61,6 +61,17 @@ def judge(steps):
         opened, _ = ndi.label(~blocked | slit)
         seep = [k for k, (c, n) in PORTS.items() if opened[g.index(np.array(c, float) - 4.1 * np.array(n, float))] == opened[0, 0, 0]]
         v.need(not seep, f"leaks through a slit (from {', '.join(seep)})")
+        # Holes of any size: plug the ports; the passage walls must then be a sheet of their own.
+        plugged = b.man
+        for c, n in PORTS.values():
+            c, n = np.array(c, float), np.array(n, float)
+            plugged = plugged + t.cyl(c - n * 0.1, c + n * 3, 14.8)
+        mesh, sheet = t.skins(plugged)
+        outer = sheet[np.argmin(mesh.triangles_center[:, 2])]
+        for name, (c, n) in PORTS.items():
+            side = np.roll(np.abs(n), 1).astype(float)
+            _, _, tri = mesh.ray.intersects_location([np.array(c, float) - 4.1 * np.array(n, float)], [side], multiple_hits=False)
+            v.need(len(tri) > 0 and sheet[tri[0]] != outer, f"port {name}: a small hole joins the passage to the outside")
         # Shortest way through the material from a passage to the outside or the bolt hole, in any
         # direction. Catches thin corners that have no parallel faces. Reads up to one voxel high.
         gap = ndi.distance_transform_edt(void != outside).astype(np.float32) * h
@@ -110,7 +121,7 @@ def judge(steps):
         v.m["thin_wall_mm"] = w
         v.need(False, f"wall about {w:.1f} mm thick near {where}")
     v.m["slit_mm2"] = cut = t.slit_area(b.mesh)
-    v.need(cut < 400, f"nearly cut in two by a narrow slit ({cut:.0f} mm^2 of facing surface)")
+    v.need(cut < 150, f"nearly cut in two by a narrow slit ({cut:.0f} mm^2 of facing surface)")
     return TruthVerdict(ok=not v.reasons, reasons=v.reasons, measurements=v.m)
 
 

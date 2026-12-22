@@ -48,7 +48,7 @@ def judge(steps):
         v.m["stiffness_checked"] = 0.0  # already wrong; skip the slow solve
     else:
         push = deflection(b, 1.0)
-        if 0.5 < push < 2.5:  # near the limit: refine
+        if push > 0.5:  # 1 mm voxels read up to five times too soft; only a stiff result counts
             push = deflection(b, 0.75)
         v.m["deflection_mm"] = push
         v.need(push < 1.2, f"not rigid: 20 N on a screw hole moves it {push:.1f} mm")

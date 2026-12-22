@@ -425,6 +425,10 @@ def _passage(c, bodies) -> Result:
     expected = box_volume - sum(g.signed_volume(s.wrapped) for s in part_solids)
     slack = max(1.0, 1e-5 * box_volume)
     if not expected - cap_volume - slack <= sum(volumes) <= expected + slack:
+        # The kernel's volumes are unreliable on wavy faces: measure again on meshes.
+        volumes = [g.mesh_volume(v) for v in voids]
+        expected = box_volume - sum(g.mesh_volume(s.wrapped) for s in part_solids)
+    if not expected - cap_volume - slack <= sum(volumes) <= expected + slack:
         raise g.GeometryError(
             f"void volume {sum(volumes):.1f} is inconsistent with box - part {expected:.1f}"
         )
@@ -472,7 +476,7 @@ def _passage(c, bodies) -> Result:
             )
 
     mesh = g.to_mesh(Solid(voids[found[0]]), linear=0.02, angular=0.15)
-    starts, ends, distance = g.wall_rays(mesh, 20000)
+    starts, ends, distance, area = g.wall_rays(mesh, 20000, with_area=True)
 
     def on_cap(points: np.ndarray) -> np.ndarray:
         mask = np.zeros(len(points), bool)
@@ -485,10 +489,17 @@ def _passage(c, bodies) -> Result:
 
     # The caps are not walls: drop rays that start or end on one.
     keep = ~(on_cap(starts) | on_cap(ends))
-    starts, distance = starts[keep], distance[keep]
+    starts, distance, area = starts[keep], distance[keep], area[keep]
     if not len(distance):
         raise g.GeometryError("no opposed walls found inside the passage, bore width unknown")
-    i = int(np.argmin(distance))
+    i = int(np.argmin(distance))  # argmin returns the first NaN if any
+    if not np.isnan(distance[i]):
+        # As in min_wall: slivers where two bores graze each other are not a narrow bore.
+        order = np.argsort(distance, kind="stable")
+        enough = np.flatnonzero(np.cumsum(area[order]) >= c.min_area)
+        if not len(enough):
+            raise g.GeometryError("too little opposed wall inside the passage, bore width unknown")
+        i = int(order[enough[0]])
     narrow = float(distance[i])
     if not narrow >= c.min_bore - 0.05:
         return False, narrow, _fail(
@@ -532,6 +543,8 @@ def _separation(c, ports, passage, exterior, reach: float):
             before = g.signed_volume(piece)
             after = sum(g.signed_volume(s) for s in result)
             slack = max(1.0, 1e-5 * before)
+            if not before - g.signed_volume(cap) - slack <= after <= before + slack:
+                before, after = g.mesh_volume(piece), sum(g.mesh_volume(s) for s in result)
             if not before - g.signed_volume(cap) - slack <= after <= before + slack:
                 raise g.GeometryError("capped exterior void has an inconsistent volume")
             cut += result

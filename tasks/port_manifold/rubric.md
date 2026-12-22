@@ -35,4 +35,4 @@ Every number now has three values: the **stated** limit in the prompt, the **che
 | Material under the bolt head | solid | 99.5% | a gap of any size right across it |
 | Wall thickness | 2.5 mm | 2.45 | below 2.25 |
 | Contact with z = 0 in each corner area | 20 mm^2 | 19.5, within 0.005 mm | below 15 mm^2 within 0.05 mm |
-| Gap between facing surfaces of the part | 1 mm | 0.9, over 10 mm^2 | a slit of any width that opens a passage or nearly cuts the part in two |
+| Gap between facing surfaces of the part | 1 mm | 0.9, over 10 mm^2 | a slit of any width that opens a passage, or one with more than 150 mm^2 of facing surface |

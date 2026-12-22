@@ -12,7 +12,7 @@ Design a two-piece box: an open-topped box and a lid that slides on along the X 
 5. The lid slides from closed to fully removed in a straight line towards +x (90 mm of travel) without touching the box.
 6. Closed, there is a gap of at least 0.1 mm between lid and box everywhere.
 7. Closed, the lid is captured and not loose: moving it 1 mm in any of the directions -x, +y, -y, +z or -z makes it hit the box. For +z it must be held down on both long sides (y > 0 and y < 0), and on each side both near the front (x > 15) and near the back (x < -15). These are solid stops, not slivers: pushed 1 mm that way, the two would overlap by at least 5 mm^3, and for +z by at least 3 mm^3 at each of the four places.
-8. No wall thinner than 1.5 mm in either piece.
+8. No wall thinner than 1.5 mm in either piece. Edges where two faces meet at 35 degrees or more are not walls.
 9. The box holds the block without the lid: looking outwards from the block's bottom and four sides, straight along -z, -x, +x, -y or +y, you always see the box itself.
 10. The lid slides on and off (requirement 5) with the block sitting in the box, without touching the block.
 11. When closed, no gap or opening anywhere is big enough for a 2.5 mm ball to get from the block's space to the outside.

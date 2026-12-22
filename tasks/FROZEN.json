@@ -1,43 +1,49 @@
 {
-  "note": "Version 3: checks that see features of any size; stated, checked and harm limits",
+  "note": "Version 3 final: sharp edges are not walls, slivers are not narrow bores, truth leak and slit fixes; tested on held-out sets d to h",
   "contracts": {
-    "motor_bracket": "b2f6dcaac9c9cfa25eaa1000d71ee9e087932f43a25fa79e5adab9306118e34f",
-    "sliding_lid_box": "fdc2f1c7529c41a70dc46a84c8e5b99610379dffac520739f2a07b9cda645a2e",
-    "port_manifold": "cc1e48d6b8db847177d8aeecab1e20be4fdd6500801d1179937c08e7ffcb3f0f"
+    "motor_bracket": "626c997709b13d2c715792b63ba20a3cdbcd391901903f05f55b6789dfd52990",
+    "sliding_lid_box": "dfa6e6c8cb8b6ce41622d358b0042b516034f6bcec328373008a449a53cb2dcc",
+    "port_manifold": "acbcd46871753d2b3ff26b0292ef2e9031f06ce774960179a76ceece5ad6bd5c"
   },
   "prompts": {
-    "motor_bracket": "678b953bc255bb9e3b687057c37c419dcb9486550b1c8567776493c82bb6e28f",
-    "sliding_lid_box": "b577cbeb47d2e126a72bca66c9796284c9e75f4ee9d0fa87c217aab902d7d681",
-    "port_manifold": "76346de0a02ae058df31d50e31315309ddcb1f22455e7bcd62e4b37deab0c091"
+    "motor_bracket": "0c00729f7571edffa0a5e49f7b12d377967d6a32b55bca2450a0edc237cff5c4",
+    "sliding_lid_box": "9c033cb00175b2ef81a1f024fa4e99f2cb452234671e7e8981359ac96731083f",
+    "port_manifold": "7850efb71af20a42eefbf0778bdea7af6ea440b11344c80e772f662d305c4b6a"
+  },
+  "rubrics": {
+    "motor_bracket": "3109da7347049256261cee2db031d14e89e56415b09a99aeaf9439c07a09cc61",
+    "sliding_lid_box": "2aae7dd85cfb6b597c4e82d15baeb0c521c0a7e8adbe82d80e767ba88f9257ee",
+    "port_manifold": "b4ed81a0cfb1d4e750b64b589918aa699559339f34d2309ec22711804d643324"
   },
   "checker": {
-    "src/cadbench/checks/hardened.py": "722b0e7623b253bc6f6dad06fbf00eca70afa6623092262fe69d23fc7ede3de2",
+    "src/cadbench/checks/hardened.py": "8417c06bb39ed4d7e52f98a46e01d587b8717d10030020bf94e7d92ad0e2a438",
     "src/cadbench/checks/naive.py": "cfab93d0d6efa279621817373d0cfd6de6a066b2cf6fbd069293d6a2f0aa9519",
-    "src/cadbench/geometry.py": "ebd1aef3f2c65731b05adc89bc69c7027ad6403cddd505caf7dd231eb0671a15"
+    "src/cadbench/geometry.py": "0d6409f76eaf20febbfb7cc9b695cd029ed82e1c1f6511ef38b5852d2398c444",
+    "src/cadbench/schemas.py": "0cf65c3e4bd3c57f8505782fd90a789d3b7aaac1b562572061904e6950528cc2"
   },
   "previous": {
-    "note": "Version 2, fourth freeze. Only the meshing retry in geometry.py and _truthlib.py changed (any meshing failure, more tolerances). Made after held-out set 2 wrongly lost 1 of 11 correct designs; frozen before held-out set 3 was graded.",
+    "note": "Version 3: checks that see features of any size; stated, checked and harm limits",
     "contracts": {
-      "motor_bracket": "a66151fbe555a3b0d937fa470894f644dad72030d3b6ff3a655ebed50cecfd53",
-      "sliding_lid_box": "39426eecd855675894fcdf5a51b7c64f6982df4b0456dbd9827af572dd25ba1e",
-      "port_manifold": "f7ab96076f29beb764d6db26a3bdb69c3c0542bdacc7bac1cae82a07471b8359"
+      "motor_bracket": "b2f6dcaac9c9cfa25eaa1000d71ee9e087932f43a25fa79e5adab9306118e34f",
+      "sliding_lid_box": "fdc2f1c7529c41a70dc46a84c8e5b99610379dffac520739f2a07b9cda645a2e",
+      "port_manifold": "cc1e48d6b8db847177d8aeecab1e20be4fdd6500801d1179937c08e7ffcb3f0f"
     },
     "prompts": {
-      "motor_bracket": "f5a8a51d7904c77131098ea7885cdac8fd2a9ee0c69822cc2b47b8b6c34292ac",
-      "sliding_lid_box": "733a9cd1d7a5c1cb2de791c5fbc44b6d49d1d7a4c38d94db2974dcc46a1ebcd7",
-      "port_manifold": "3410aa484befeaed79ff0ea5627972ad4f5df4a59f4d87ab02d76b655302482e"
+      "motor_bracket": "678b953bc255bb9e3b687057c37c419dcb9486550b1c8567776493c82bb6e28f",
+      "sliding_lid_box": "b577cbeb47d2e126a72bca66c9796284c9e75f4ee9d0fa87c217aab902d7d681",
+      "port_manifold": "76346de0a02ae058df31d50e31315309ddcb1f22455e7bcd62e4b37deab0c091"
     },
     "checker": {
-      "src/cadbench/checks/hardened.py": "f1e1e47fc0adc60400ecacd4c993c0c40576b865dfd5a5b98086f768e20f47b2",
+      "src/cadbench/checks/hardened.py": "722b0e7623b253bc6f6dad06fbf00eca70afa6623092262fe69d23fc7ede3de2",
       "src/cadbench/checks/naive.py": "cfab93d0d6efa279621817373d0cfd6de6a066b2cf6fbd069293d6a2f0aa9519",
-      "src/cadbench/geometry.py": "1b888539d71ce3a346bad9ed39fa17e3a65e3c32c22b38eca961a2c3362462cd"
+      "src/cadbench/geometry.py": "ebd1aef3f2c65731b05adc89bc69c7027ad6403cddd505caf7dd231eb0671a15"
     },
     "previous": {
-      "note": "Version 2, third freeze. Checker: finer meshing retry, planar foot measurement, thin walls need 1 mm^2. Truth library: finer meshing retry. Made after the first version 2 held-out set wrongly lost 3 of 12 correct designs; frozen before held-out set 2 was graded.",
+      "note": "Version 2, fourth freeze. Only the meshing retry in geometry.py and _truthlib.py changed (any meshing failure, more tolerances). Made after held-out set 2 wrongly lost 1 of 11 correct designs; frozen before held-out set 3 was graded.",
       "contracts": {
-        "motor_bracket": "692192fae255cc84c94193160d45a54f66d99f5ed2c3c0facf588600c314ef4f",
-        "sliding_lid_box": "0d8ea1a6de649411578058fd7c14ac5003495811478a6f5718617b0288bf96a0",
-        "port_manifold": "66215e969f916042e6563b70b177019075aa4eb770999345e5ec7446ceb59e7c"
+        "motor_bracket": "a66151fbe555a3b0d937fa470894f644dad72030d3b6ff3a655ebed50cecfd53",
+        "sliding_lid_box": "39426eecd855675894fcdf5a51b7c64f6982df4b0456dbd9827af572dd25ba1e",
+        "port_manifold": "f7ab96076f29beb764d6db26a3bdb69c3c0542bdacc7bac1cae82a07471b8359"
       },
       "prompts": {
         "motor_bracket": "f5a8a51d7904c77131098ea7885cdac8fd2a9ee0c69822cc2b47b8b6c34292ac",
@@ -47,14 +53,14 @@
       "checker": {
         "src/cadbench/checks/hardened.py": "f1e1e47fc0adc60400ecacd4c993c0c40576b865dfd5a5b98086f768e20f47b2",
         "src/cadbench/checks/naive.py": "cfab93d0d6efa279621817373d0cfd6de6a066b2cf6fbd069293d6a2f0aa9519",
-        "src/cadbench/geometry.py": "9ea054ff693ad3c7a891c21c150def89a993408f85ecf8f39a83dc9ca37a2a31"
+        "src/cadbench/geometry.py": "1b888539d71ce3a346bad9ed39fa17e3a65e3c32c22b38eca961a2c3362462cd"
       },
       "previous": {
-        "note": "Version 2, second freeze. Only sliding_lid_box/truth.py changed (escape-ball measurement), before the extra box parts were graded.",
+        "note": "Version 2, third freeze. Checker: finer meshing retry, planar foot measurement, thin walls need 1 mm^2. Truth library: finer meshing retry. Made after the first version 2 held-out set wrongly lost 3 of 12 correct designs; frozen before held-out set 2 was graded.",
         "contracts": {
-          "motor_bracket": "31083199183ed63b07ce794ec7998fff02e4603a1b0ebf11cbf27912d2b4de99",
-          "sliding_lid_box": "6dfc03b0b8830f1684cb7b0ed45474908bf493dd1cc3689551d9c4d59a9fbc30",
-          "port_manifold": "1452e2d0bf878bdc8fc0e58bb448adc2ba1d6e03022a2c842fc816458a56ea90"
+          "motor_bracket": "692192fae255cc84c94193160d45a54f66d99f5ed2c3c0facf588600c314ef4f",
+          "sliding_lid_box": "0d8ea1a6de649411578058fd7c14ac5003495811478a6f5718617b0288bf96a0",
+          "port_manifold": "66215e969f916042e6563b70b177019075aa4eb770999345e5ec7446ceb59e7c"
         },
         "prompts": {
           "motor_bracket": "f5a8a51d7904c77131098ea7885cdac8fd2a9ee0c69822cc2b47b8b6c34292ac",
@@ -62,15 +68,15 @@
           "port_manifold": "3410aa484befeaed79ff0ea5627972ad4f5df4a59f4d87ab02d76b655302482e"
         },
         "checker": {
-          "src/cadbench/checks/hardened.py": "4104d5710b9a9c0be538e0c212901393254c2a7657b4be7dc01d54671256588b",
+          "src/cadbench/checks/hardened.py": "f1e1e47fc0adc60400ecacd4c993c0c40576b865dfd5a5b98086f768e20f47b2",
           "src/cadbench/checks/naive.py": "cfab93d0d6efa279621817373d0cfd6de6a066b2cf6fbd069293d6a2f0aa9519",
-          "src/cadbench/geometry.py": "66995afca47d94807364599389902d93bc064bee1bba0200a76511cc2d7d9045"
+          "src/cadbench/geometry.py": "9ea054ff693ad3c7a891c21c150def89a993408f85ecf8f39a83dc9ca37a2a31"
         },
         "previous": {
-          "note": "Version 2, frozen before its held-out parts were written.",
+          "note": "Version 2, second freeze. Only sliding_lid_box/truth.py changed (escape-ball measurement), before the extra box parts were graded.",
           "contracts": {
             "motor_bracket": "31083199183ed63b07ce794ec7998fff02e4603a1b0ebf11cbf27912d2b4de99",
-            "sliding_lid_box": "0d5cb76db26c15410c3da2d7d7a677fd76e19920e2d6ee7c132eeb49fca5cb52",
+            "sliding_lid_box": "6dfc03b0b8830f1684cb7b0ed45474908bf493dd1cc3689551d9c4d59a9fbc30",
             "port_manifold": "1452e2d0bf878bdc8fc0e58bb448adc2ba1d6e03022a2c842fc816458a56ea90"
           },
           "prompts": {
@@ -84,23 +90,28 @@
             "src/cadbench/geometry.py": "66995afca47d94807364599389902d93bc064bee1bba0200a76511cc2d7d9045"
           },
           "previous": {
-            "note": "Third freeze, used for the pilot model runs. Only port_manifold/truth.py changed since the second.",
+            "note": "Version 2, frozen before its held-out parts were written.",
             "contracts": {
-              "motor_bracket": "a714ee3cf082c3565aa3273dcc6a55660063924013fd98fb07ac127c363ed4fe",
-              "sliding_lid_box": "978ffa28b3b450e8f5beaa438849025b92e96cb28f766f677f833885a8fda457",
-              "port_manifold": "0d92de2365636f406ce7eb88acbcda4b5311c798ad2204f1a7b61053ebdd09ff"
+              "motor_bracket": "31083199183ed63b07ce794ec7998fff02e4603a1b0ebf11cbf27912d2b4de99",
+              "sliding_lid_box": "0d5cb76db26c15410c3da2d7d7a677fd76e19920e2d6ee7c132eeb49fca5cb52",
+              "port_manifold": "1452e2d0bf878bdc8fc0e58bb448adc2ba1d6e03022a2c842fc816458a56ea90"
+            },
+            "prompts": {
+              "motor_bracket": "f5a8a51d7904c77131098ea7885cdac8fd2a9ee0c69822cc2b47b8b6c34292ac",
+              "sliding_lid_box": "733a9cd1d7a5c1cb2de791c5fbc44b6d49d1d7a4c38d94db2974dcc46a1ebcd7",
+              "port_manifold": "3410aa484befeaed79ff0ea5627972ad4f5df4a59f4d87ab02d76b655302482e"
             },
             "checker": {
-              "src/cadbench/checks/hardened.py": "d759e60fc415c802c3176b93a006181576e27172921ee6771a85c2cb39f3c305",
+              "src/cadbench/checks/hardened.py": "4104d5710b9a9c0be538e0c212901393254c2a7657b4be7dc01d54671256588b",
               "src/cadbench/checks/naive.py": "cfab93d0d6efa279621817373d0cfd6de6a066b2cf6fbd069293d6a2f0aa9519",
               "src/cadbench/geometry.py": "66995afca47d94807364599389902d93bc064bee1bba0200a76511cc2d7d9045"
             },
             "previous": {
-              "note": "Second freeze, before held-out set 2 was run. Only the truth library changed since the first (voxel streak fix).",
+              "note": "Third freeze, used for the pilot model runs. Only port_manifold/truth.py changed since the second.",
               "contracts": {
                 "motor_bracket": "a714ee3cf082c3565aa3273dcc6a55660063924013fd98fb07ac127c363ed4fe",
                 "sliding_lid_box": "978ffa28b3b450e8f5beaa438849025b92e96cb28f766f677f833885a8fda457",
-                "port_manifold": "1b1afb0878754ba9e6c4492a0e03abb51412c75e1cc880120a731174d02eed94"
+                "port_manifold": "0d92de2365636f406ce7eb88acbcda4b5311c798ad2204f1a7b61053ebdd09ff"
               },
               "checker": {
                 "src/cadbench/checks/hardened.py": "d759e60fc415c802c3176b93a006181576e27172921ee6771a85c2cb39f3c305",
@@ -108,16 +119,29 @@
                 "src/cadbench/geometry.py": "66995afca47d94807364599389902d93bc064bee1bba0200a76511cc2d7d9045"
               },
               "previous": {
-                "note": "Frozen before any held-out part was run.",
+                "note": "Second freeze, before held-out set 2 was run. Only the truth library changed since the first (voxel streak fix).",
                 "contracts": {
-                  "motor_bracket": "a926c8af2381263e5546d82d65d3d480561b1fa96e81f38cebd269536789251f",
-                  "sliding_lid_box": "f1a9d845ab479c8ff6fc57d559cbf683960596d824f6cca005e6cbbf54b9103c",
-                  "port_manifold": "6aded2d04fcf058361d0fa6aa127a29f8394d9a4b656738f2e3b42e79dd01921"
+                  "motor_bracket": "a714ee3cf082c3565aa3273dcc6a55660063924013fd98fb07ac127c363ed4fe",
+                  "sliding_lid_box": "978ffa28b3b450e8f5beaa438849025b92e96cb28f766f677f833885a8fda457",
+                  "port_manifold": "1b1afb0878754ba9e6c4492a0e03abb51412c75e1cc880120a731174d02eed94"
                 },
                 "checker": {
                   "src/cadbench/checks/hardened.py": "d759e60fc415c802c3176b93a006181576e27172921ee6771a85c2cb39f3c305",
                   "src/cadbench/checks/naive.py": "cfab93d0d6efa279621817373d0cfd6de6a066b2cf6fbd069293d6a2f0aa9519",
                   "src/cadbench/geometry.py": "66995afca47d94807364599389902d93bc064bee1bba0200a76511cc2d7d9045"
+                },
+                "previous": {
+                  "note": "Frozen before any held-out part was run.",
+                  "contracts": {
+                    "motor_bracket": "a926c8af2381263e5546d82d65d3d480561b1fa96e81f38cebd269536789251f",
+                    "sliding_lid_box": "f1a9d845ab479c8ff6fc57d559cbf683960596d824f6cca005e6cbbf54b9103c",
+                    "port_manifold": "6aded2d04fcf058361d0fa6aa127a29f8394d9a4b656738f2e3b42e79dd01921"
+                  },
+                  "checker": {
+                    "src/cadbench/checks/hardened.py": "d759e60fc415c802c3176b93a006181576e27172921ee6771a85c2cb39f3c305",
+                    "src/cadbench/checks/naive.py": "cfab93d0d6efa279621817373d0cfd6de6a066b2cf6fbd069293d6a2f0aa9519",
+                    "src/cadbench/geometry.py": "66995afca47d94807364599389902d93bc064bee1bba0200a76511cc2d7d9045"
+                  }
                 }
               }
             }

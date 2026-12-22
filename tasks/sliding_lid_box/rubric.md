@@ -37,6 +37,6 @@ Every number now has three values: the **stated** limit in the prompt, the **che
 | Hold-down on each side | 3 mm^3 at x > 15 and x < -15 | same | missing at any of the four places |
 | Wall thickness | 1.5 mm | 1.45 | below 1.35 |
 | Contact with z = 0 in each corner area | 20 mm^2 | 19.5, within 0.005 mm | below 15 mm^2 within 0.05 mm |
-| Gap between facing surfaces of one piece | 1 mm | 0.9, over 10 mm^2 | a slit of any width that nearly cuts a piece in two |
+| Gap between facing surfaces of one piece | 1 mm | 0.9, over 10 mm^2 | a slit of any width with more than 150 mm^2 of facing surface (75 mm^2 cut through) |
 
 The hold-down places moved from "either half" to |x| > 15 because two tabs straddling x = 0 met the old wording and let both ends of the lid lift.

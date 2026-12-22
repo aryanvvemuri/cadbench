@@ -40,17 +40,23 @@ def load(path: str) -> Body:
 
     Meshing can leave cracks in a sound solid at one tolerance and not at a finer one, so an open
     mesh is tried again before the part is blamed."""
+    why = "surface is not closed"
     for linear, angular in ((0.03, 0.15), (0.02, 0.15), (0.01, 0.1), (0.005, 0.1), (0.003, 0.05)):
         mesh = _tessellate(path, linear, angular)
-        if mesh.is_watertight:
+        if not mesh.is_watertight or not mesh.is_winding_consistent:
+            continue
+        if mesh.volume < 0:
+            mesh.invert()
+        try:
+            man = m3.Manifold(m3.Mesh(np.asarray(mesh.vertices, np.float32), np.asarray(mesh.faces, np.uint32)))
+            status = man.status()
+        except Exception as e:  # some versions raise, others return a status
+            man, status = None, e
+        if man is not None and status == m3.Error.NoError and man.volume() > 0:
             break
+        why = f"mesh is not a valid solid ({status})"
     else:
-        raise ValueError("surface is not closed")
-    if mesh.volume < 0:
-        mesh.invert()
-    man = m3.Manifold(m3.Mesh(np.asarray(mesh.vertices, np.float32), np.asarray(mesh.faces, np.uint32)))
-    if man.status() != m3.Error.NoError or man.volume() <= 0:
-        raise ValueError(f"mesh is not a valid solid ({man.status()})")
+        raise ValueError(why)
     # Union with itself resolves bodies that overlap or touch, so pieces means loose pieces.
     pieces = sum(1 for p in man.decompose() if p.volume() > 0)
     return Body(mesh, man, pieces)
@@ -149,9 +155,10 @@ def voxels(mesh, lo, hi, h) -> Grid:
     X, Y = np.meshgrid(xs, ys, indexing="ij")
     z0 = min(lo[2], mesh.bounds[0][2]) - 1.0
     o = np.c_[X.ravel(), Y.ravel(), np.full(X.size, z0)]
+    o0 = o.copy()
     delta = np.zeros((X.size, shape[2] + 1), np.int16)
     todo, rng = np.arange(X.size), np.random.default_rng(0)
-    for _ in range(6):
+    for attempt in range(12):
         loc, ray, tri = mesh.ray.intersects_location(o[todo], np.tile([0.0, 0, 1], (len(todo), 1)), multiple_hits=True)
         # Signed crossings: entering faces look down (-1), leaving faces look up (+1).
         sign = np.sign(mesh.face_normals[tri][:, 2]).astype(np.int16)
@@ -164,7 +171,9 @@ def voxels(mesh, lo, hi, h) -> Grid:
         todo = todo[(run[:, -1] != 0) | (run.min(axis=1) < 0)]
         if not len(todo):
             break
-        o[todo, :2] += rng.uniform(-0.04, 0.04, (len(todo), 2)) * h
+        # Move a little further each time: needle-thin triangles, whose normals mean nothing, can
+        # run along a column's path for a while.
+        o[todo, :2] = o0[todo, :2] + rng.uniform(-1, 1, (len(todo), 2)) * h * 0.04 * (attempt + 1)
     else:
         raise RuntimeError(f"{len(todo)} voxel columns could not be resolved")
     inside = np.cumsum(delta, axis=1)[:, :-1] > 0
@@ -252,6 +261,20 @@ def regions(mask: np.ndarray, cross: list[np.ndarray]) -> np.ndarray:
     a, b = links(mask, cross)
     _, lab = connected_components(coo_matrix((np.ones(len(a), np.int8), (a, b)), shape=(mask.size,) * 2), directed=False)
     return np.where(mask, lab.reshape(mask.shape) + 1, 0)
+
+
+def skins(man: m3.Manifold) -> tuple[trimesh.Trimesh, np.ndarray]:
+    """The body's surface and, per triangle, which connected sheet of surface it belongs to. A
+    sealed cavity has its own sheet; the smallest hole to the outside makes it one with the rest."""
+    raw = man.to_mesh()
+    mesh = trimesh.Trimesh(np.asarray(raw.vert_properties)[:, :3], np.asarray(raw.tri_verts), process=False)
+    # Shared corners come out as separate copies along some edges; the library lists which to join.
+    into = np.arange(len(mesh.vertices))
+    into[np.asarray(raw.merge_from_vert, int)] = np.asarray(raw.merge_to_vert, int)
+    f = into[mesh.faces]
+    a, b = np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]]
+    _, lab = connected_components(coo_matrix((np.ones(len(a), np.int8), (a, b)), shape=(len(into),) * 2), directed=False)
+    return mesh, lab[f[:, 0]]
 
 
 def slit_area(mesh, limit=0.7, lines=150_000) -> float:

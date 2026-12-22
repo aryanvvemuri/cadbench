@@ -182,3 +182,60 @@ def test_thin_reach_guard_band(seed):
         part = shift * turn * (Box(width, 30, 20) + Pos(0, 17, 0) * Box(8, 8, 20))
         reach, _ = hardened._thin_reach(check, g.to_mesh(part))
         assert (reach > check.max_reach * 3) == thin, (width, reach)
+
+
+def test_wavy_spline_faces_do_not_break_booleans():
+    """The kernel's own volume of such a solid is about 1 % off, which used to look like a failed boolean."""
+    import math
+
+    from build123d import Line, Spline, Wire, extrude, make_face
+    xs = [-30 + i for i in range(61)]
+    wave = lambda x: 2.5 * math.cos(2 * math.pi * x / 12)
+    front, back = (Spline(*[(x, wave(x) + d, 5) for x in xs]) for d in (4, 0))
+    wall = extrude(make_face(Wire([front, Line(front @ 1, back @ 1), back, Line(back @ 0, front @ 0)])), amount=20, dir=(0, 0, 1))
+    part = box(-32, -5, 0, 32, 20, 6) + wall
+    ring = {"type": "region_solid", "region": {"kind": "tube", "start": (20, 12, 0), "end": (20, 12, 5), "inner_diameter": 4, "outer_diameter": 10}}
+    ok(ring, part=part - cyl(20, 12, -1, 7, 4))
+    bad(ring, part=part - cyl(20, 12, -1, 7, 6))
+
+
+@pytest.mark.parametrize("angle", [35, 45, 60])
+def test_min_wall_edges_are_not_walls(angle):
+    import math
+
+    from build123d import Polygon, extrude
+    wedge = extrude(Polygon((0, 0), (40, 0), (40, 40 * math.tan(math.radians(angle))), (80, 0), align=None), 20)
+    ok({"type": "min_wall", "thickness": 3}, part=wedge)
+
+
+def test_min_wall_tapered_wall_is_a_wall():
+    from build123d import Polygon, extrude
+    wedge = extrude(Polygon((0, 0), (40, 0), (40, 8), align=None), 20)  # 11 degrees
+    bad({"type": "min_wall", "thickness": 3}, part=wedge)
+
+
+def test_mesh_where_curves_run_nearly_tangent(tmp_path):
+    """Nodes of different curves lie closer than the usual weld distance here."""
+    import runpy
+    from pathlib import Path
+
+    from build123d import export_step
+
+    from cadbench import geometry as g
+    code = Path(__file__).parents[1] / "tasks/port_manifold/heldout_g/valid/spline_pipes_into_bore.py"
+    part = runpy.run_path(str(code))["result"]
+    export_step(part, str(tmp_path / "part.step"))
+    shape = g.load_step(tmp_path / "part.step")
+    assert abs(g.to_mesh(shape, 0.02, 0.15).volume - part.volume) < 30
+
+
+def test_grazing_passages_are_not_narrow():
+    """Slivers along the line where two curved passages graze each other read as 0 mm wide."""
+    import runpy
+    from pathlib import Path
+
+    from cadbench.grade import load_contracts
+    task = Path(__file__).parents[1] / "tasks/port_manifold"
+    part = runpy.run_path(str(task / "heldout_g/valid/spline_pipes_into_bore.py"))["result"]
+    check = next(c for c in load_contracts("port_manifold")[1].checks if c.name == "passages")
+    ok(check.model_dump(), part=part)

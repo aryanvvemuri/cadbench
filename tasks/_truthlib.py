@@ -221,3 +221,75 @@ def load_area(g: Grid, sources: np.ndarray, sinks: np.ndarray, z_lo: float, z_hi
         return 0.0
     w = coo_matrix((np.ones(len(r), np.int32), (r, c)), shape=(n, n)).tocsr()
     return float(maximum_flow(w, 0, 1).flow_value * g.h**2)
+
+
+# ---------------------------------------------------------------- stiffness (version 2)
+def _hex_stiffness(h: float, E: float, nu: float) -> np.ndarray:
+    """24 x 24 stiffness of a cube element, 2 x 2 x 2 Gauss points. Node order: corners in ijk."""
+    c = np.array([(i, j, k) for i in (0, 1) for j in (0, 1) for k in (0, 1)], float) * 2 - 1
+    lam, mu = E * nu / ((1 + nu) * (1 - 2 * nu)), E / (2 * (1 + nu))
+    D = np.diag([2 * mu] * 3 + [mu] * 3) + 0.0
+    D[:3, :3] += lam
+    K = np.zeros((24, 24))
+    for q in c / np.sqrt(3):
+        f = 1 + c * q
+        dN = np.stack([c[:, 0] * f[:, 1] * f[:, 2], c[:, 1] * f[:, 0] * f[:, 2], c[:, 2] * f[:, 0] * f[:, 1]]) / 8 * (2 / h)
+        B = np.zeros((6, 24))
+        for a, (p, q2) in enumerate([(0, 0), (1, 1), (2, 2)]):
+            B[a, p::3] = dN[p]
+        for a, (p, q2) in enumerate([(0, 1), (1, 2), (0, 2)], 3):
+            B[a, p::3], B[a, q2::3] = dN[q2], dN[p]
+        K += B.T @ D @ B * (h / 2) ** 3
+    return K
+
+
+def deflections(g: Grid, clamp, loads: dict, force: float, E: float, nu: float) -> dict[str, float]:
+    """Deflection (mm) of each load patch along each axis. `clamp` and `loads` are functions of
+    node coordinates (n x 3) returning a bool mask. Returns inf when a patch is not held."""
+    import pyamg
+    from scipy.sparse.linalg import cg
+
+    lab, _ = ndi.label(g.solid)
+    cells = np.argwhere(g.solid)
+    dims = np.array(g.solid.shape) + 1
+    corner = np.array([(i, j, k) for i in (0, 1) for j in (0, 1) for k in (0, 1)])
+    conn = np.ravel_multi_index((cells[:, None, :] + corner[None]).transpose(2, 0, 1), dims)
+    used, conn = np.unique(conn, return_inverse=True)
+    conn = conn.reshape(-1, 8)
+    xyz = g.lo + np.stack(np.unravel_index(used, dims), 1) * g.h
+    fixed = clamp(xyz)
+    held = np.unique(lab[tuple(cells.T)][fixed[conn].any(1)])
+    keep = np.isin(lab[tuple(cells.T)], held)
+    live = np.zeros(len(used), bool)
+    live[conn[keep].ravel()] = True
+    free = live & ~fixed
+    dof = (conn[keep][:, :, None] * 3 + np.arange(3)).reshape(-1, 24)
+    Ke = _hex_stiffness(g.h, E, nu)
+    n = 3 * len(used)
+    K = coo_matrix((np.tile(Ke.ravel(), len(dof)), (np.repeat(dof, 24, 1).ravel(), np.tile(dof, (1, 24)).ravel())), shape=(n, n)).tocsr()
+    idx = np.flatnonzero(np.repeat(free, 3))
+    K = K[idx][:, idx]
+    p = xyz[free] - xyz[free].mean(0)
+    R = np.zeros((3 * len(p), 6))
+    for a in range(3):
+        R[a::3, a] = 1
+    R[0::3, 3], R[1::3, 3] = -p[:, 1], p[:, 0]
+    R[1::3, 4], R[2::3, 4] = -p[:, 2], p[:, 1]
+    R[0::3, 5], R[2::3, 5] = p[:, 2], -p[:, 0]
+    M = pyamg.smoothed_aggregation_solver(K.tobsr((3, 3)), B=R, max_coarse=300).aspreconditioner()
+    pos = np.full(len(used), -1)
+    pos[free] = np.arange(free.sum())
+    out = {}
+    for name, where in loads.items():
+        patch = np.flatnonzero(where(xyz))
+        for a, ax in enumerate("xyz"):
+            if not len(patch) or (pos[patch] < 0).any():
+                out[f"{name} {ax}"] = float("inf")
+                continue
+            rhs = np.zeros(K.shape[0])
+            rhs[pos[patch] * 3 + a] = force / len(patch)
+            u, info = cg(K, rhs, rtol=1e-5, maxiter=3000, M=M)
+            if info:
+                raise RuntimeError("deflection solve did not converge")
+            out[f"{name} {ax}"] = float(u[pos[patch] * 3 + a].mean())
+    return out

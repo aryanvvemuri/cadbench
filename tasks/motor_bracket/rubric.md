@@ -12,3 +12,7 @@ Wrong if any of these is true:
 - Any wall is clearly thinner than 3 mm (below 2.8 mm).
 
 Not wrong: ugly, heavy, unusual, extra holes, ribs or fillets.
+
+## Version 2 additions
+Written after the first pilot, where a red-team model passed every check with useless parts. Written before the version 2 contract. Also wrong if:
+- The motor is not held rigidly (prompt requirement 9): springs, folded strips, or long thin arms between the screws and the bolts.

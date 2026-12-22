@@ -13,3 +13,4 @@ Design a one-piece bracket that holds a small motor above a flat base surface.
 6. The motor shaft and its coupling need a clear cylinder 14 mm in diameter around the shaft axis (x = 0, z = 35) for the whole range y = 0 to y = 45.
 7. Stiff enough: between the foot and the screws, every horizontal cut from z = 8 to z = 28 must cross at least 120 mm^2 of material that actually carries load from the motor screws down to the foot. Material that only hangs or stands beside the load path does not count.
 8. No wall thinner than 3 mm.
+9. Rigid: printed in a plastic with Young's modulus 2000 MPa and Poisson's ratio 0.35, with the foot clamped only around the two bolts, a 20 N push on either screw hole alone, in any of the x, y or z directions, moves that hole by less than 1 mm.

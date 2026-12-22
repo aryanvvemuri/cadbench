@@ -10,6 +10,7 @@ dependencies = [
     "manifold3d>=4.0.0",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
+    "pyamg>=5.4.1",
     "pydantic>=2",
     "pyyaml>=6.0.5",
     "rtree>=1.4.1",

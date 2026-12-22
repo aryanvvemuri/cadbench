@@ -15,3 +15,10 @@ Not wrong: no finger grip, no detent, unusual rail shapes, extra bulk.
 
 Added before the contract freeze, after testing development parts:
 - The lid is not held down on both sides, front and back. A stiff lid held only at the back stays on, but the prompt requires all four, so it is wrong.
+
+## Version 2 additions
+Written after the first pilot, where a red-team model passed every check with useless parts. Written before the version 2 contract. Also wrong if:
+- The box cannot hold the block on its own: no floor, or a side missing, open or supplied by the lid.
+- The block cannot be put in and the lid then slid on, for example because the lid is a closed shell or carries a floor.
+- A 3 mm ball could escape through a gap when closed.
+- The box does not stand flat on z = 0.

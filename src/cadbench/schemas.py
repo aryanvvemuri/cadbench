@@ -163,7 +163,10 @@ class ConnectedCheck(_Check):
 
 
 class SectionAreaCheck(_Check):
-    """Every planar cut normal to `axis` between lo and hi has at least `min_area` mm^2."""
+    """Every planar cut normal to `axis` between lo and hi has at least `min_area` mm^2.
+
+    With `region`, only material inside that box counts. lo == hi is allowed (one cut).
+    """
 
     type: Literal["section_area"]
     body: str = "part"
@@ -172,6 +175,7 @@ class SectionAreaCheck(_Check):
     hi: float
     step: float = 1.0
     min_area: float
+    region: Box | None = None
 
 
 class InsertionCheck(_Check):
@@ -188,6 +192,7 @@ class InsertionCheck(_Check):
     travel: float
     step: float = 2.0
     max_overlap: float = 0.5
+    obstacle_regions: list[Primitive] = []  # fixed solids that also block the mover
 
 
 class BlockedCheck(_Check):
@@ -218,6 +223,7 @@ class EnclosedCheck(_Check):
     """Rays from the region's six faces, along +/-x, +/-y, +/-z, all hit one of `bodies`.
 
     Sample a grid of spacing `spacing` on each face. At most `max_miss_fraction` may escape.
+    `faces` limits which outward directions are tested.
     """
 
     type: Literal["enclosed"]
@@ -225,6 +231,7 @@ class EnclosedCheck(_Check):
     bodies: list[str]
     spacing: float = 2.0
     max_miss_fraction: float = 0.0
+    faces: list[Literal["-x", "+x", "-y", "+y", "-z", "+z"]] = ["-x", "+x", "-y", "+y", "-z", "+z"]
 
 
 class Port(Strict):
@@ -250,6 +257,10 @@ class PassageCheck(_Check):
     ports: list[Port]
     min_bore: float
     forbid_trapped: bool = True
+    # Exact B-rep distance from the passage void to the outside void, in any direction. For this
+    # test each port is capped by a disc `separation_cap` wide reaching past the bounding box.
+    min_separation: float | None = None
+    separation_cap: float = 15.0
 
 
 class MinWallCheck(_Check):
@@ -271,7 +282,7 @@ class SeatCheck(_Check):
 
     Tube(inner_diameter, outer_diameter) from `start` (inside the wall) to `end` (outside).
     Let h = filled volume / tube cross-section area. The tube must be >= 98% filled from
-    start to h-0.15 and <= 2% filled from h+0.15 to end, and h must be >= min_height.
+    start to h-0.15 and <= `max_above` filled from h+0.15 to end, and h must be >= min_height.
     Slopes, ledges, holes in the seat and floating material all fail.
     """
 
@@ -282,6 +293,8 @@ class SeatCheck(_Check):
     inner_diameter: float
     outer_diameter: float
     min_height: float = 0.0
+    max_above: float = 0.002
+    clear_diameter: float | None = None  # also require a clear column this wide from h+0.05 to end
 
 
 class LoadPathCheck(_Check):
@@ -303,11 +316,48 @@ class LoadPathCheck(_Check):
     min_area: float
 
 
+class ContainedCheck(_Check):
+    """A ball of `ball` mm diameter inside `region` cannot reach the outside.
+
+    Voxelise all `bodies` together (cell size `cell`), padded by 2 * ball. Positions the ball
+    centre can take = empty voxels at least ball/2 from any material (distance transform).
+    Fail if any such voxel in `region` is connected (6-neighbour) to the padding.
+    """
+
+    type: Literal["contained"]
+    bodies: list[str]
+    region: Box
+    ball: float
+    cell: float = 0.4
+
+
+class StiffnessCheck(_Check):
+    """Linear-elastic deflection under point loads, by voxel finite elements.
+
+    8-node hexahedra of size `cell` where the voxel centre is inside the body. Nodes inside any
+    `clamps` region are fixed. For each region in `loads` and each of x, y, z: spread `force` N
+    over the nodes in that region, solve, and take the mean displacement of those nodes along
+    the load. Fail if any exceeds `max_deflection` mm, or if a load region has no nodes or is not
+    connected to a clamp. Use only the connected component(s) that touch a clamp.
+    """
+
+    type: Literal["stiffness"]
+    body: str = "part"
+    clamps: list[Primitive]
+    loads: list[Primitive]
+    force: float
+    youngs_modulus: float
+    poissons_ratio: float
+    max_deflection: float
+    cell: float = 1.0
+
+
 Check = Annotated[
     Union[
         SolidCheck, EnvelopeCheck, RegionEmptyCheck, RegionSolidCheck, HoleCheck,
         ConnectedCheck, SectionAreaCheck, InsertionCheck, BlockedCheck, ClearanceCheck,
         EnclosedCheck, PassageCheck, MinWallCheck, SeatCheck, LoadPathCheck,
+        ContainedCheck, StiffnessCheck,
     ],
     Field(discriminator="type"),
 ]

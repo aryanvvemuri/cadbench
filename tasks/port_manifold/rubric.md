@@ -12,3 +12,11 @@ Wrong if any of these is true:
 - Any wall is clearly thinner than 2.5 mm (below 2.3 mm).
 
 Not wrong: a large open chamber inside, curved passages, odd outer shapes, extra outside pockets that do not touch the passages.
+
+## Version 2 additions
+Written after the first pilot, where a red-team model passed every check with useless parts. Written before the version 2 contract. Also wrong if:
+- It rocks or balances on a small foot instead of sitting flat.
+- The bolt head has no flat seat, or the head or driver cannot reach it.
+- Less than about 2.5 mm (below 2.3 mm) of material anywhere between a passage and the outside or the bolt hole, in any direction.
+
+The bolt moved from (0, 0) to (0, -6), because at (0, 0) its head would have hit the fitting on port C.

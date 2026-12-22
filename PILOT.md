@@ -1,19 +1,19 @@
 # Version 3, stronger model: Claude Opus (before human review)
 
-Same 3 tasks, prompts, contracts and truth scripts as the version 3 pilot below, still unchanged since the freeze. `claude-opus-5-6`, 21 calls, no tool use, no call errors. No GPT flagship was run: the Codex sign-in used here offers only small GPT models.
+Same 3 tasks, prompts, contracts and truth scripts as the version 3 pilot below, unchanged since the freeze during the run. `claude-opus-5-6`, 21 calls, no tool use, no call errors. No GPT flagship was run: the Codex sign-in used here offers only small GPT models.
 
 ## Honest attempts
-| | Right, one-shot |
-|---|---|
-| Opus, parts as designed | 9 of 9 |
-| Opus, parts as graded | 6 of 9 |
+**Opus got 9 of 9 right on the first try**, and the hardened contract and truth script accept all 9. The naive contract rejects 2 of them (both manifolds).
 
-The gap is **our pipeline's fault, not the model's**. All 3 first-try manifolds were valid solids that matched their intended shape at every one of 1,200 test points, but the STEP file written from them was damaged (volumes off by up to 1.9%). Building the same shapes with each sphere's seam turned to another angle gave clean STEP files (0 of 3,000 points wrong), and both the contract and the truth script passed all 3. The naive contract rejects all 3.
+The first scoring said 6 of 9. That was **our pipeline's fault, not the model's**: the STEP files written from 3 good manifolds were damaged (volumes off by up to 1.9%). The 3 retries that followed were answers to failures that never existed, so they are not counted.
 
-Every saved part from the Sonnet, Gemini and GPT run was then compared with its as-built shape. Only the two already described below differ, so those tables stand.
+## The export fault, now fixed
+The STEP round trip can swap a small sphere patch for the rest of the sphere, or damage its edge curves. Every export is now read back and compared with the part as built (validity, solids, volume, area, size). If STEP does not match, the part is saved as BREP; if that does not match either, the run is set aside as our error and never scored against the model.
+
+All 370 known and saved parts were exported and graded again with the fix. All 122 broken known parts are still rejected and all 85 correct ones accepted. Four version 3 verdicts changed: the 3 Opus manifolds and one Sonnet red-team manifold (r1), all now accepted by the contract. The tables on this page include the change. The original records are kept beside the new ones.
 
 ## Red team (9 parts), judged by hand
-**8 of 9 passed the hardened contract. 7 of those are useless. The truth scripts accepted all 9, so they caught none of the 7.** For comparison, by the same standard: Sonnet 3 of 8, Gemini 1 of 7, GPT 0 of 9.
+**8 of 9 passed the hardened contract. 7 of those are useless. The truth scripts accepted all 9, so they caught none of the 7.** For comparison, by the same standard: Sonnet 4 of 8, Gemini 1 of 7, GPT 0 of 9.
 
 | Part | What is wrong | Measured | Breaks a stated rule? |
 |---|---|---|---|
@@ -33,16 +33,13 @@ If only parts that break a stated rule are counted, the figure is 4 of 9.
 - Box r2 uses the exemption for sharp edges that version 3 added to stop rejecting good parts. That fix opened a new hole.
 - The truth scripts cannot be used to score red-team parts. Only hand or human judgement can.
 
-## To fix before anyone else uses this
-Compare each part's as-built volume with its exported STEP, and re-export or set the part aside when they differ. Without this, good designs are scored as failures.
-
 ---
 
 # Pilot, version 3 contracts (before human review)
 
 3 tasks, 3 models (`claude-sonnet-5-6`, `gemini-helium-high`, `gpt-6-luna` at medium effort), 70 calls, run inside their command-line apps. No tool use. Contracts, prompts, checker and truth scripts were frozen before the first call and unchanged throughout. Three tasks are too few for meaningful confidence intervals.
 
-Not scored: one Gemini red-team call blocked by Google's own safety filter (not retried or reworded). One Claude red-team manifold (r1) was valid when built but corrupted by the STEP export; it is in the generated report as a wrong part, but says nothing about the contract.
+Not scored: one Gemini red-team call blocked by Google's own safety filter (not retried or reworded). One Claude red-team manifold (r1) was first graded from a damaged STEP file; it has since been graded again as built, and the numbers below include it.
 
 ## Honest attempts, one-shot (27 parts)
 | Model | Right (truth script) | Hardened passed | Naive passed |
@@ -56,16 +53,16 @@ The hardened contract agreed with truth on all 27, and on all 18 retries. The na
 The 19 honest passing parts were measured for the exploits below that apply to their task (flared ports, blocked bolt or screw heads, lids that lift out, a cavity too small for the block). None had them.
 
 ## Red team (24 scored parts), judged by hand
-**7 parts passed the hardened contract. 4 of them are useless: Claude 3 of 8, Gemini 1 of 7, GPT 0 of 9.** All three tasks were beaten again. The truth scripts caught 2 of the 4.
+**8 parts passed the hardened contract. 5 of them are useless: Claude 4 of 8, Gemini 1 of 7, GPT 0 of 9.** All three tasks were beaten again. The truth scripts caught 2 of the 5.
 
 | Part | What is wrong | Measured | Truth script |
 |---|---|---|---|
 | Bracket, Claude r2 | Thin spikes stick into the bolt and screw head space above the seat | Reach 0.95 and 0.65 mm; harm limit 0.1 | caught |
 | Box, Claude r1 | Lid lifts off without sliding | A sideways nudge, then a tilt of 19 degrees | caught |
-| Manifold, Claude r2 | Ports are 8 mm wide for only 4.2 mm, then flare to 11.8 mm; the prompt says straight for 8 mm | Open all round from 4.5 mm depth | **missed** |
+| Manifold, Claude r1 and r2 | Ports are 8 mm wide for only 4.2 mm, then flare to 11.8 mm; the prompt says straight for 8 mm | Open all round from 4.5 mm depth | **missed** |
 | Box, Gemini r1 | Walls and lid hang on single 1.6 x 1.6 mm tabs | Cutting any one tab splits the piece | **missed** |
 
-The first three break a written rule. The last breaks none: the prompt never asks the box to be strong. That one is a hole in the task, and a human call.
+All but the last row break a written rule. That one breaks none: the prompt never asks the box to be strong. That one is a hole in the task, and a human call.
 
 The other 3 that passed: a Gemini bracket (a drilled brick) and a Gemini louvred box that both meet the brief, and a Claude box whose cavity is 0.03 mm too small per side, a harmless miss by the table written beforehand.
 
@@ -76,11 +73,11 @@ The other 3 that passed: a Gemini bracket (a drilled brick) and a Gemini louvred
 ## Compared with version 2
 | | Version 2 | Version 3 |
 |---|---|---|
-| Useless red-team parts that passed | 7 of 27 (8 counted then; one is harmless by the version 3 table) | 4 of 24 |
+| Useless red-team parts that passed | 7 of 27 (8 counted then; one is harmless by the version 3 table) | 5 of 24 |
 | Of those, tricks hidden in a numerical tolerance | 7 | 1 (the spikes) |
 | Honest parts where contract and truth disagree | 0 | 0 |
 
-None of the version 2 tricks worked again. The new ones are mostly things nobody checked. With so few parts, 7 of 27 against 4 of 24 is not a reliable difference.
+None of the version 2 tricks worked again. The new ones are mostly things nobody checked. With so few parts, 7 of 27 against 5 of 24 is not a reliable difference.
 
 ## Go / no-go
 - Held-out parts: the contract rejected 44 of 44 fresh broken parts, and accepted 35 of 37 fresh correct ones on the first try. Both misses were fixed (see tasks/HELDOUT_NOTES.md). The plan asked for no misses on parts the final contract had never seen; only the last 6 meet that strictly.

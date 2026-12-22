@@ -28,10 +28,10 @@ What was changed, in order:
    sliver where two passages graze read as a 0 mm bore. Smaller weld distances are tried as a
    fallback, and less than 1 mm^2 of such surface is ignored. Checked on `heldout_h`.
 
-`heldout_f/export_fault/spline_horn_passages.py` is not scored. It is valid when built, but the STEP
-round trip replaces a sphere patch by its complement, so the file the grader sees is not a valid
-solid. Its author changed the sphere poles; that version (`spline_horn_passages_v2.py`) is the one
-counted above. A model run that fails this way should be reported apart, not as a wrong part.
+`heldout_f/valid/spline_horn_passages.py` was set aside at first and is not in the counts above. It is
+valid when built, but the STEP round trip replaced a sphere patch by its complement. Exports are now
+checked and fall back to BREP, and both judges accept it. Its author's other version
+(`spline_horn_passages_v2.py`, different sphere poles) is the one counted above.
 
 Because each fix followed a hidden part, the parts in rows 1, 3 and 4 are now known parts. Only the
 last row was judged by the final contract without any later change.

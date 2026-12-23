@@ -11,6 +11,7 @@ import ast
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -21,9 +22,17 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
-CLAUDE = "/Users/aryan/.local/bin/claude"
-CODEX = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
-AGY = "/Users/aryan/.local/bin/agy"
+_CODEX_APP = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
+
+
+def _find(name: str, fallback: str = "") -> str:
+    """Path of a CLI: CADBENCH_<NAME>_BIN if set, else the one on PATH, else the fallback."""
+    return os.environ.get(f"CADBENCH_{name.upper()}_BIN") or shutil.which(name) or fallback or name
+
+
+CLAUDE = _find("claude")
+CODEX = _find("codex", _CODEX_APP)
+AGY = _find("agy")
 BINARIES = {"claude": CLAUDE, "gpt": CODEX, "gemini": AGY}
 
 RAW_DIR = Path(__file__).resolve().parents[2] / "runs" / "raw"

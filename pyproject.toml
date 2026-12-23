@@ -3,6 +3,8 @@ name = "cadbench"
 version = "0.1.0"
 description = "Functional CAD tasks with contracts measured for false passes and false fails"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "build123d==0.15.0",

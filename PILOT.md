@@ -1,3 +1,5 @@
+> Full write-up, newest version first. The [README](README.md) has the short version. "Hardened contract" is the full checker, "naive contract" the simple checks, and "truth" the separate script.
+
 # Version 3, stronger model: Claude Opus (before human review)
 
 Same 3 tasks, prompts, contracts and truth scripts as the version 3 pilot below, unchanged since the freeze during the run. `claude-opus-5-6`, 21 calls, no tool use, no call errors. No GPT flagship was run: the Codex sign-in used here offers only small GPT models.

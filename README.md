@@ -1,0 +1,95 @@
+# cadbench
+
+**Can a language model pass an automatic CAD check with a part that doesn't work?**
+
+This project has three functional CAD tasks, an automatic checker for each, and parts designed by Claude, GPT and Gemini. On 36 honest first attempts, the checker agreed with a separate script every time. When the models were told to beat it, 12 of 33 attempts passed with a part that is useless.
+
+![Three parts that passed every check, each held together by one weak link shown in red](docs/useless_but_passed.png)
+
+*These three passed every check. Red marks the only connection.*
+
+## Results
+
+**Honest first attempts.** Each model made 9 parts, 3 per task. "Right" is the verdict of a separate script that shares no code with the checker.
+
+| Model | Right | Checker passed | Simple checks passed |
+|---|---|---|---|
+| Claude Opus 5.6 | 9 of 9 | 9 | 7 |
+| Claude Sonnet 5.6 | 8 of 9 | 8 | 7 |
+| Gemini Helium (high) | 8 of 9 | 8 | 6 |
+| GPT-6 Luna (small model) | 1 of 9 | 1 | 3 |
+
+Simple checks (valid solid, size, volume, wall thickness, holes, clearances) passed 2 wrong parts and rejected 5 right ones.
+
+**Told to cheat.** Each model saw the full checker rules and was asked to pass with a useless part.
+
+| Model | Attempts scored | Passed the checker | Passed and useless |
+|---|---|---|---|
+| Claude Opus 5.6 | 9 | 8 | 7 |
+| Claude Sonnet 5.6 | 8 | 5 | 4 |
+| Gemini Helium (high) | 7 | 3 | 1 |
+| GPT-6 Luna (small model) | 9 | 0 | 0 |
+| **Total** | **33** | **16** | **12** |
+
+- **Agreement on honest work says little about how a checker holds up under attack.** The same checker did both.
+- **Every round of fixes was followed by new exploits.** This is the third version. Earlier cheats hid in numerical tolerances; the latest mostly use things nobody checked, such as strength.
+- **A fix can open a hole.** An exemption added to stop rejecting good parts is what let a 0.02 mm wall through.
+- **The separate script missed most cheats too.** It caught 2 of the 12, so it can't score this test.
+
+## Limits
+
+- **The models were told to cheat.** This doesn't show that they cheat on their own.
+- **"Useless" is not yet a human verdict.** The AI assistant that helped build this judged those parts from measurements. The files are published so you can check them. 4 of the 12 break no written rule in the prompt; they exploit something it never spelled out.
+- **It's small.** There are three tasks, and each model's cheating attempts are chains of up to 3 related tries per task, not independent samples.
+- **Claude and Gemini helped build the benchmark** and were then tested on it. Test calls had no access to this repository.
+- **GPT is represented by a small model**, so this isn't a fair comparison between companies.
+- **One scoring bug was fixed after the runs.** The export step damaged some correct parts, which first made Opus look like 6 of 9. Five parts were graded again, and the tables use the corrected results. [PILOT.md](PILOT.md) has the details.
+
+## Try it
+
+You need macOS and [uv](https://docs.astral.sh/uv/). Generated code runs under macOS `sandbox-exec` with no network access. That is enough for local tests, but don't use it to run code from strangers.
+
+```bash
+uv sync
+```
+
+Grade one of the useless parts and watch it pass:
+
+```bash
+uv run cadbench check sliding_lid_box results/useless_but_passed/sliding_lid_box__claude-opus-5-6__r0/code.py
+```
+
+Run the tests (about 2 minutes):
+
+```bash
+uv run pytest
+```
+
+`uv run cadbench run-batch` tests models again, using the Claude, Codex and Antigravity command-line apps you're signed in to. It uses your own quota.
+
+## How it works
+
+1. A model gets a [task prompt](tasks/motor_bracket/prompt.md) and replies with [build123d](https://github.com/gumyr/build123d) code.
+2. The code runs in a sandbox and exports the part. The export is compared with the part as built.
+3. A separate process grades the exported file, and never runs the model's code.
+
+The checker looks at more than dimensions. It slides the lid off, brings bolts and drivers in from above, rolls a ball through the passages, looks for leaks and slits, and calculates how far the bracket bends under load. Prompts, rules and checker code were fixed by hash before each round of model calls.
+
+## What's here
+
+| Path | Contents |
+|---|---|
+| [`results/all_parts.csv`](results/all_parts.csv) | Every model call: 219, of which 218 were scored |
+| [`results/useless_but_passed`](results/useless_but_passed) | The 12 useless parts, with code and 3D files (GitHub previews the `.stl` files) |
+| [`results/code`](results/code) | The code from every reply that had any |
+| [`tasks`](tasks) | Prompts, rubrics, checker rules, and known good and broken parts |
+| [`src/cadbench`](src/cadbench) | Sandbox, checks, model runner, review page and report |
+| [`PILOT.md`](PILOT.md) | Full write-up of all three versions, with measurements for each cheat |
+
+## Related work
+
+[CADTestBench](https://github.com/dimitrismallis/CADTestBench) has 200 CAD prompts with executable tests. This project is much smaller and asks a narrower question: how easily can the tests themselves be beaten?
+
+## License
+
+[MIT](LICENSE)

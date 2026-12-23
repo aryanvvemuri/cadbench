@@ -206,3 +206,14 @@ def test_ask_timeout(fake_cli):
 def test_ask_records_unknown_events(fake_cli):
     fake_cli(jsonl({"type": "mystery"}) + CLAUDE_OK)
     assert models.ask("claude", "p").settings["unknown_events"] == "mystery"
+
+
+def test_cli_lookup_prefers_override_then_path_then_fallback(monkeypatch):
+    monkeypatch.setenv("CADBENCH_CODEX_BIN", "/x/codex")
+    assert models._find("codex", "/app/codex") == "/x/codex"
+    monkeypatch.delenv("CADBENCH_CODEX_BIN")
+    monkeypatch.setattr(models.shutil, "which", lambda name: "/bin/" + name)
+    assert models._find("codex", "/app/codex") == "/bin/codex"
+    monkeypatch.setattr(models.shutil, "which", lambda name: None)
+    assert models._find("codex", "/app/codex") == "/app/codex"
+    assert models._find("agy") == "agy"

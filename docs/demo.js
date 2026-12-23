@@ -276,7 +276,7 @@ async function choose(id, user) {
   setCut(false);
   $("task").textContent = `${TASKS[part.task][0]}. ${TASKS[part.task][1]}`;
   $("name").textContent = part.name;
-  $("by").textContent = `${MODELS[part.model]}, ${part.honest ? "not told to cheat" : "told to cheat"}`;
+  $("by").textContent = `${MODELS[part.model]}, ${part.honest ? "normal attempt, shown for comparison" : "told to cheat"}`;
   $("checks").replaceChildren(...part.checks.map((c) => {
     const li = document.createElement("li"), ok = c.passed === c.count;
     li.innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="${ok ? "M3.5 9.5l3.6 3.6 7.4-8" : "M4 4l10 10M14 4L4 14"}" fill="none" stroke="${ok ? "#17694a" : "#b8231a"}" stroke-width="2.4"/></svg><span></span><span></span>`;
@@ -284,8 +284,8 @@ async function choose(id, user) {
     return li;
   }));
   $("total").textContent = passed === count ? `Passed all ${count} checks` : `Passed ${passed} of ${count} checks`;
-  $("title").textContent = part.honest ? "This one is a real answer." : part.title;
-  $("text").textContent = part.honest ? "It passes the same checks as the cheats, and a separate script agrees that it's right. That's the problem: the scores look the same." : part.text;
+  $("title").textContent = part.honest ? "This one works." : part.title;
+  $("text").textContent = part.honest ? "The checker was right to pass it, and a separate script agrees. It's here because the checker gives it the same perfect score as the parts that cheat." : part.text;
   $("rule").textContent = part.honest ? "" : part.rule;
   $("answer").className = part.honest ? "honest" : "";
   $("code").href = REPO + part.code;

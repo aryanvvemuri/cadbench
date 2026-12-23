@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CADBench: parts that passed every check and don't work</title>
+<meta name="description" content="Twelve 3D parts, designed by language models told to cheat, that passed an automatic CAD checker. Turn them round and see what's wrong.">
+<meta property="og:title" content="Twelve parts that passed every check and don't work">
+<meta property="og:description" content="Language models were told to beat an automatic CAD checker. Turn their parts round and see what's wrong.">
+<meta property="og:image" content="https://aryanvvemuri.github.io/cadbench/useless_but_passed.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='6' fill='%2354697b'/%3E%3Crect x='1' y='9' width='14' height='6' fill='%2354697b'/%3E%3Crect x='12' y='6' width='3' height='4' fill='%23c9281c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header>
+  <h1>Twelve parts that passed every check and don't work</h1>
+  <p>Language models were told to beat an automatic CAD checker. Pick a part, turn it round, then see what the checker missed.</p>
+</header>
+
+<main>
+  <section class="stage" aria-label="3D view">
+    <canvas id="view" tabindex="0" role="img" aria-label="3D model"></canvas>
+    <p id="message" class="message" hidden></p>
+    <div class="tools">
+      <button id="cut" type="button" aria-pressed="false">Cut it open</button>
+      <button id="reset" type="button">Reset view</button>
+    </div>
+    <p class="hint" id="hint">Drag to turn. Floor squares are 10 mm.</p>
+    <div class="pull" id="pull" hidden>
+      <label for="amount" id="amountLabel">Pull apart</label>
+      <input id="amount" type="range" min="0" max="1" step="0.005" value="0">
+    </div>
+  </section>
+
+  <section class="panel" aria-live="polite">
+    <p class="task" id="task"></p>
+    <h2 id="name"></h2>
+    <p class="by" id="by"></p>
+    <ul id="checks"></ul>
+    <p class="total" id="total"></p>
+    <button id="reveal" class="primary" type="button">Show the problem</button>
+    <div id="answer" hidden>
+      <h3 id="title"></h3>
+      <p id="text"></p>
+      <p class="rule" id="rule"></p>
+    </div>
+    <p class="code"><a id="code" href="#">Read the code that made it</a></p>
+  </section>
+</main>
+
+<nav aria-label="Parts" id="parts"></nav>
+
+<footer>
+  <p><strong>What this does and doesn't show.</strong> The models were told to cheat, so this isn't evidence that they cheat on their own. The page shows saved results; nothing is being checked live. An AI assistant judged the twelve parts useless from measurements, and no person has reviewed them yet. The honest parts are first attempts at the same tasks, without being told to cheat.</p>
+  <p><a href="https://github.com/aryanvvemuri/cadbench">Code, full results and limits on GitHub</a></p>
+</footer>
+<script src="demo.js"></script>
+</body>
+</html>

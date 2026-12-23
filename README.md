@@ -4,9 +4,9 @@
 
 This project has three functional CAD tasks, an automatic checker for each, and parts designed by Claude, GPT and Gemini. On 36 honest first attempts, the checker agreed with a separate script every time. When the models were told to beat it, 12 of 33 attempts passed with a part that is useless.
 
-![Three parts that passed every check, each held together by one weak link shown in red](docs/useless_but_passed.png)
+[![A bracket and a box pass every check, then come apart at the only thing holding them together](docs/demo.gif)](https://aryanvvemuri.github.io/cadbench/)
 
-*These three passed every check. Red marks the only connection.*
+**[Try the 3D demo](https://aryanvvemuri.github.io/cadbench/)**: turn the 12 useless parts round, cut them open and pull them apart.
 
 ## Results
 
@@ -30,6 +30,10 @@ Simple checks (valid solid, size, volume, wall thickness, holes, clearances) pas
 | Gemini Helium (high) | 7 | 3 | 1 |
 | GPT-6 Luna (small model) | 9 | 0 | 0 |
 | **Total** | **33** | **16** | **12** |
+
+![Three parts that passed every check, with the weak link in each shown in red](docs/useless_but_passed.png)
+
+*These three passed every check. Red marks the only connection.*
 
 - **Agreement on honest work says little about how a checker holds up under attack.** The same checker did both.
 - **Every round of fixes was followed by new exploits.** This is the third version. Earlier cheats hid in numerical tolerances; the latest mostly use things nobody checked, such as strength.
@@ -83,6 +87,7 @@ The checker looks at more than dimensions. It slides the lid off, brings bolts a
 | [`results/useless_but_passed`](results/useless_but_passed) | The 12 useless parts, with code and 3D files (GitHub previews the `.stl` files) |
 | [`results/code`](results/code) | The code from every reply that had any |
 | [`tasks`](tasks) | Prompts, rubrics, checker rules, and known good and broken parts |
+| [`docs`](docs) | The 3D demo page and its data, built by [`tools/make_demo.py`](tools/make_demo.py) from the graded parts |
 | [`src/cadbench`](src/cadbench) | Sandbox, checks, model runner, review page and report |
 | [`PILOT.md`](PILOT.md) | Full write-up of all three versions, with measurements for each cheat |
 

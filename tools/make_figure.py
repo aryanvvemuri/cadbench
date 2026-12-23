@@ -30,8 +30,11 @@ PANELS = [
 ]
 
 
-def render(mesh: trimesh.Trimesh, view, weak, width=900, height=700) -> np.ndarray:
-    """Orthographic ray cast with soft shading, dark outlines and the weak region in red."""
+def render(mesh: trimesh.Trimesh, view, weak, width=900, height=700, paint=None, fit=None) -> np.ndarray:
+    """Orthographic ray cast with soft shading, dark outlines and the weak region in red.
+
+    paint: a colour for each face. fit: (centre point, mm per pixel) instead of filling the picture.
+    """
     n = np.array(view, float) / np.linalg.norm(view)
     right = np.cross((0, 0, 1), n)
     right /= np.linalg.norm(right)
@@ -40,8 +43,11 @@ def render(mesh: trimesh.Trimesh, view, weak, width=900, height=700) -> np.ndarr
     u0, u1 = (v @ right).min(), (v @ right).max()
     w0, w1 = (v @ up).min(), (v @ up).max()
     px = max((u1 - u0) / width, (w1 - w0) / height) * 1.06
-    us = (u0 + u1) / 2 + (np.arange(width) - width / 2) * px
-    ws = (w0 + w1) / 2 - (np.arange(height) - height / 2) * px
+    middle_u, middle_w = (u0 + u1) / 2, (w0 + w1) / 2
+    if fit:
+        middle_u, middle_w, px = np.dot(fit[0], right), np.dot(fit[0], up), fit[1]
+    us = middle_u + (np.arange(width) - width / 2) * px
+    ws = middle_w - (np.arange(height) - height / 2) * px
     U, W = np.meshgrid(us, ws)
     far = (v @ n).max() + 10
     origins = U.ravel()[:, None] * right + W.ravel()[:, None] * up + far * n
@@ -58,6 +64,8 @@ def render(mesh: trimesh.Trimesh, view, weak, width=900, height=700) -> np.ndarr
     light /= np.linalg.norm(light)
     shade = 0.42 + 0.58 * np.clip(normal @ light, 0, 1)
     colour = np.tile(BASE, (len(face), 1))
+    if paint is not None:
+        colour[hit] = paint[face[hit]]
     for lo, hi in weak:
         colour[hit & np.all((points >= lo) & (points <= hi), axis=1)] = WEAK
     image = np.ones((len(face), 3))

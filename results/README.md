@@ -24,4 +24,15 @@
 | `plumb_with_strength` | The extra strength claims were proved too |
 | `not_proved_task_rules`, `not_proved_strength` | Claims without a proof. The numbers are the prompt's requirements. "Proved false" means Plumb found a definite violation |
 
+`plumb_redteam.csv` has every round of the test where models tried to beat Plumb. `plumb_redteam/` has the code of the parts it accepted.
+
+| Column | Meaning |
+|---|---|
+| `run` | `main`, or the rounds GPT was asked again after it refused |
+| `outcome` | `judged`, `model refused`, or `used a tool, discarded` |
+| `simple_checks`, `full_checker`, `truth_script` | Verdicts of this repository's checks and of the separate script |
+| `plumb_task_rules`, `plumb_with_strength` | As above |
+| `verdict`, `why` | For accepted parts: the AI assistant's judgment, based on measuring the CAD file |
+| `not_proved` | Claims without a proof |
+
 Rebuild this folder from local run files with `uv run python tools/export_results.py`. The raw model replies are not published, because they contain local file paths.

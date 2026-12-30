@@ -1,0 +1,17 @@
+from build123d import *
+
+def cuboid(x0, x1, y0, y1, z0, z1):
+    return Pos((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2) * Box(
+        x1 - x0, y1 - y0, z1 - z0
+    )
+
+px, py = 31.985, 17.985
+
+box = cuboid(-37, 36, -25, 25, 0, 30)
+box -= cuboid(-px, px, -py, py, 3, 30)
+box -= cuboid(-34, 37, -21.3, 21.3, 22, 25.6)
+box -= cuboid(-px, 37, -18.5, 18.5, 22, 31)
+
+lid = cuboid(-33.7, 36, -21, 21, 22.3, 25.3)
+
+result = {"box": box.solids()[0], "lid": lid.solids()[0]}

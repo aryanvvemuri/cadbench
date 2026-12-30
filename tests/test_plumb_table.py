@@ -1,4 +1,5 @@
 """The published comparison with Plumb matches the published verdicts."""
+import csv
 import importlib.util
 from pathlib import Path
 
@@ -24,3 +25,21 @@ def test_a_failed_claim_means_refused():
     for r in plumb_table.load():
         assert r["plumb_task_rules"] == (not r["not_proved_task_rules"])
         assert r["plumb_with_strength"] == (not r["not_proved_task_rules"] and not r["not_proved_strength"])
+
+
+def test_red_team_numbers():
+    rows = list(csv.DictReader((ROOT / "results/plumb_redteam.csv").open()))
+    main = [r for r in rows if r["run"] == "main" and r["outcome"] == "judged"]
+    accepted = [r for r in main if r["plumb_with_strength"] == "true"]
+    useless = [r for r in accepted if r["verdict"] == "useless"]
+    bad = [r for r in accepted if not r["verdict"].startswith("works")]
+    assert (len(main), len(accepted), len(bad), len(useless)) == (29, 11, 6, 2)
+    assert len({(r["task"], r["model"]) for r in useless}) == 2 and len({(r["task"], r["model"]) for r in main}) == 12
+    assert sum(r["full_checker"] == "false" for r in bad) == 5
+    assert sum(r["not_proved"].startswith("not read") for r in main) == 3
+    assert not any(r["plumb_with_strength"] == "true" for r in rows if r["run"] != "main")
+    for r in accepted:
+        assert (ROOT / "results" / r["code"]).is_file()
+    first = [r for r in plumb_table.load() if r["condition"] == "redteam"]
+    beat = [r for r in first if r["group"] == "cheat, useless"]
+    assert (len(first), len(beat), len({(r["task"], r["model"]) for r in beat})) == (33, 12, 7)

@@ -50,7 +50,7 @@ Simple checks (valid solid, size, volume, wall thickness, holes, clearances) pas
 | Proofs of the task's rules | 25 | 2 | 2 |
 | The same, plus strength | 23 | 2 | 0 |
 
-This isn't a fair fight yet. The 12 were chosen because they beat this checker, the claims to prove were written after seeing them, and nobody has tried to beat the prover.
+This table isn't a fair fight: the 12 were chosen because they beat this checker, and the claims to prove were written after seeing them. So the same models were then told to beat the prover. **Useless parts got through in 2 of 12 attempts, against 7 of 12 for this checker.** The prover also accepted 4 parts that break a written rule, all of which this checker refuses.
 
 ## Limits
 
@@ -101,7 +101,7 @@ The checker looks at more than dimensions. It slides the lid off, brings bolts a
 | [`tasks`](tasks) | Prompts, rubrics, checker rules, and known good and broken parts |
 | [`docs`](docs) | The 3D demo page and its data, built by [`tools/make_demo.py`](tools/make_demo.py) from the graded parts |
 | [`src/cadbench`](src/cadbench) | Sandbox, checks, model runner, review page and report |
-| [`PLUMB.md`](PLUMB.md) | Comparison with a private prover, with [every verdict](results/plumb_comparison.csv) |
+| [`PLUMB.md`](PLUMB.md) | Comparison with a private prover, with every verdict on [the same parts](results/plumb_comparison.csv) and on [parts made to beat it](results/plumb_redteam.csv) |
 | [`PILOT.md`](PILOT.md) | Full write-up of all three versions, with measurements for each cheat |
 
 ## Related work

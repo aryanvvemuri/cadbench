@@ -239,6 +239,45 @@ function tick(time) {
   requestAnimationFrame(tick);
 }
 
+// ---------- the three checks ----------
+const CHECKERS = ["Checker", "Checker + simulation", "Plumb"];
+let comparison = null; // docs/comparison.json, built by tools/make_comparison.py
+
+function make(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+
+// For a useless part, being accepted is the mistake. For a good one, being refused is.
+function verdict(accepted, honest) { return make("b", accepted ? (honest ? "Accepted" : "Let through") : "Stopped", accepted === Boolean(honest) ? "right" : "missed"); }
+
+function showVerdicts(p) {
+  const found = comparison?.parts[p.id];
+  $("verdictsTitle").hidden = $("verdicts").hidden = !found;
+  if (!found) return;
+  $("verdictsTitle").textContent = p.honest ? "What each check said" : "Would another check have stopped it?";
+  $("verdicts").replaceChildren(...found.map((v, i) => {
+    const li = make("li"), head = make("p");
+    head.append(make("span", CHECKERS[i]), verdict(v.accepted, p.honest));
+    li.append(head, make("p", v.why)); return li;
+  }));
+}
+
+function compare() {
+  const { totals } = comparison, best = (g, i) => totals[g].accepted[i] === (g === "right" ? Math.max : Math.min)(...totals[g].accepted);
+  $("totals").replaceChildren(...[["useless", "Useless parts let through"], ["right", "Good parts accepted"], ["wrong", "Wrong parts let through"]].map(([g, label]) => {
+    const tr = make("tr"), th = make("th", label); th.scope = "row"; tr.append(th);
+    totals[g].accepted.forEach((n, i) => { const td = make("td", "", best(g, i) ? "best" : ""); td.append(make("strong", String(n)), make("span", ` of ${totals[g].of}`)); tr.append(td); });
+    return tr;
+  }));
+  const head = make("tr", "", "group"), title = make("th", "The twelve useless parts, one by one"); title.colSpan = 4; title.scope = "colgroup"; head.append(title);
+  $("each").replaceChildren(head, ...parts.filter((p) => !p.honest).map((p) => {
+    const tr = make("tr"), th = make("th"), b = make("button", p.name, "link"); th.scope = "row"; b.type = "button";
+    b.onclick = async () => { const now = choose(p.id, true); document.querySelector("main").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); await now; if (part === p && p.ready) showAnswer(); };
+    th.append(b); tr.append(th);
+    for (const v of comparison.parts[p.id]) { const td = make("td"); td.append(verdict(v.accepted, false)); td.title = v.why; tr.append(td); }
+    return tr;
+  }));
+  $("compare").hidden = false;
+}
+
 // ---------- page ----------
 function setCut(on) { now.cut = on; $("cut").setAttribute("aria-pressed", on); $("cut").textContent = on ? "Close it up" : "Cut it open"; dirty = true; }
 
@@ -288,6 +327,7 @@ async function choose(id, user) {
   $("text").textContent = part.honest ? "The checker was right to pass it, and a separate script agrees. It's here because the checker gives it the same perfect score as the parts that cheat." : part.text;
   $("rule").textContent = part.honest ? "" : part.rule;
   $("answer").className = part.honest ? "honest" : "";
+  showVerdicts(part);
   $("code").href = REPO + part.code;
   $("answer").hidden = true; $("pull").hidden = true; $("reveal").hidden = part.honest; $("hint").hidden = false;
   canvas.setAttribute("aria-label", `3D model: ${part.name}, ${TASKS[part.task][0]}. Use the arrow keys to turn it.`);
@@ -335,7 +375,7 @@ function wire() {
     if (e.key === "+" || e.key === "=" || e.key === "-") { cam.idle = false; cam.zoom = Math.max(0.6, Math.min(6, cam.zoom * (e.key === "-" ? 0.87 : 1.15))); dirty = true; }
   };
   new ResizeObserver(() => { dirty = true; }).observe(canvas);
-  addEventListener("hashchange", () => choose(location.hash.slice(1)));
+  addEventListener("hashchange", () => { if (location.hash !== "#compare") choose(location.hash.slice(1)); });
 }
 function turn(yaw, pitch) { cam.yaw += yaw; cam.pitch = Math.max(-1.45, Math.min(1.5, cam.pitch + pitch)); dirty = true; }
 
@@ -358,6 +398,8 @@ function list() {
   try {
     parts = await (await fetch("demo/parts.json")).json();
     list();
+    try { comparison = await (await fetch("comparison.json")).json(); compare(); } catch (e) { comparison = null; console.error(e); } // the rest works without it
+    if (location.hash === "#compare") $("compare").scrollIntoView();
     if (!gl) throw new Error("no WebGL");
     start();
     const lines = [];

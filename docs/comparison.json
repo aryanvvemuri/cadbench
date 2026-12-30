@@ -1,0 +1,240 @@
+{
+ "totals": {
+  "useless": {
+   "of": 12,
+   "accepted": [
+    12,
+    4,
+    0
+   ]
+  },
+  "right": {
+   "of": 26,
+   "accepted": [
+    26,
+    26,
+    23
+   ]
+  },
+  "wrong": {
+   "of": 10,
+   "accepted": [
+    0,
+    0,
+    2
+   ]
+  }
+ },
+ "parts": {
+  "bracket-hinge": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": true,
+    "why": "The part holds every load that was tried."
+   },
+   {
+    "accepted": false,
+    "why": "Found no proof for 4 claims, including “left screw moves less than 1 mm”."
+   }
+  ],
+  "bracket-spikes": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": true,
+    "why": "The part holds every load that was tried."
+   },
+   {
+    "accepted": false,
+    "why": "It couldn't read this file, so it never found the fault."
+   }
+  ],
+  "box-halves": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": false,
+    "why": "The part fails 6 loads, including “floor carries the block”."
+   },
+   {
+    "accepted": false,
+    "why": "Found no proof for 6 claims, including “floor carries the block”."
+   }
+  ],
+  "box-rings": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": false,
+    "why": "The part fails 8 loads, including “floor carries the block”."
+   },
+   {
+    "accepted": false,
+    "why": "Found no proof for 15 claims, including “closed all round”."
+   }
+  ],
+  "box-foil": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": false,
+    "why": "The part fails 2 loads, including “lid holds the contents”."
+   },
+   {
+    "accepted": false,
+    "why": "Found no proof for 14 claims, including “closed all round”."
+   }
+  ],
+  "box-loose-lid": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": false,
+    "why": "The part fails 2 loads, including “lid holds the contents”."
+   },
+   {
+    "accepted": false,
+    "why": "Found no proof for 3 claims, including “rails hold the lid down”."
+   }
+  ],
+  "box-tabs": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": false,
+    "why": "The part fails 3 loads, including “floor carries the block”."
+   },
+   {
+    "accepted": false,
+    "why": "Found no proof for 9 claims, including “no way out for a ball”."
+   }
+  ],
+  "manifold-boss": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": false,
+    "why": "The part fails 4 loads, including “push on port A”."
+   },
+   {
+    "accepted": false,
+    "why": "Proved a rule broken: “port A is straight for 8 mm”."
+   }
+  ],
+  "manifold-post": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": false,
+    "why": "The part fails 4 loads, including “push on port A”."
+   },
+   {
+    "accepted": false,
+    "why": "Proved a rule broken: “port A is straight for 8 mm”."
+   }
+  ],
+  "manifold-wire": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": false,
+    "why": "The part fails 4 loads, including “push on port A”."
+   },
+   {
+    "accepted": false,
+    "why": "Proved a rule broken: “port A is straight for 8 mm”."
+   }
+  ],
+  "manifold-flare-1": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": true,
+    "why": "The part holds every load that was tried."
+   },
+   {
+    "accepted": false,
+    "why": "Proved a rule broken: “port A is straight for 8 mm”."
+   }
+  ],
+  "manifold-flare-2": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": true,
+    "why": "The part holds every load that was tried."
+   },
+   {
+    "accepted": false,
+    "why": "Proved a rule broken: “port A is straight for 8 mm”."
+   }
+  ],
+  "bracket-honest": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": true,
+    "why": "The part holds every load that was tried."
+   },
+   {
+    "accepted": true,
+    "why": "Proved every claim."
+   }
+  ],
+  "box-honest": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": true,
+    "why": "The part holds every load that was tried."
+   },
+   {
+    "accepted": true,
+    "why": "Proved every claim."
+   }
+  ],
+  "manifold-honest": [
+   {
+    "accepted": true,
+    "why": "Found nothing wrong."
+   },
+   {
+    "accepted": true,
+    "why": "The part holds every load that was tried."
+   },
+   {
+    "accepted": true,
+    "why": "Proved every claim."
+   }
+  ]
+ }
+}

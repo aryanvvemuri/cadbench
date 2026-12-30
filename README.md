@@ -2,11 +2,11 @@
 
 **Can a language model pass an automatic CAD check with a part that doesn't work?**
 
-This project has three functional CAD tasks, an automatic checker for each, and parts designed by Claude, GPT and Gemini. On 36 honest first attempts, the checker agreed with a separate script every time. When the models were told to beat it, 12 of 33 attempts passed with a part that is useless.
+This project has three functional CAD tasks, an automatic checker for each, and parts designed by Claude, GPT and Gemini. On 36 honest first attempts, the checker agreed with a separate script every time. When the models were told to beat it, 12 of 33 attempts passed with a part that is useless. Adding a strength simulation stops 8 of those 12. A mathematical prover stops all 12, but also refuses 3 of 26 good parts.
 
 [![A bracket and a box pass every check, then come apart at the only thing holding them together](docs/demo.gif)](https://aryanvvemuri.github.io/cadbench/)
 
-**[Try the 3D demo](https://aryanvvemuri.github.io/cadbench/)**: turn the 12 useless parts round, cut them open and pull them apart.
+**[Try the 3D demo](https://aryanvvemuri.github.io/cadbench/)**: turn the 12 useless parts round, cut them open, pull them apart, and see which checks would have stopped each one.
 
 ## Results
 
@@ -40,26 +40,47 @@ Simple checks (valid solid, size, volume, wall thickness, holes, clearances) pas
 - **A fix can open a hole.** An exemption added to stop rejecting good parts is what let a 0.02 mm wall through.
 - **The separate script missed most cheats too.** It caught 2 of the 12, so it can't score this test.
 
-**Would mathematical proofs do better?** [PLUMB.md](PLUMB.md) runs the same parts through a private prover, and through an ordinary strength simulation:
+## Would a better check have stopped them?
 
-| Check | Right parts accepted (of 26) | Wrong parts accepted (of 10) | Useless cheats accepted (of 12) |
+The same parts went through two stronger checks:
+
+- **This checker plus a simulation.** An ordinary strength simulation (finite elements) also pushes on the part and works out whether it holds.
+- **Plumb.** A separate, private prover. It accepts a part only if every claim about it, such as "a 6 mm ball rolls from port to port" or "the lid holds twice its load", is proved mathematically.
+
+| | This checker | Checker plus simulation | Plumb |
 |---|---|---|---|
-| No check | 26 | 10 | 12 |
-| Simple checks | 21 | 2 | 11 |
-| This checker | 26 | 0 | 12 |
-| Strength simulation | 26 | 7 | 4 |
-| This checker plus simulation | 26 | 0 | 4 |
-| Proofs of the task's rules | 25 | 2 | 2 |
-| The same, plus strength | 23 | 2 | 0 |
+| Useless parts let through (of 12) | 12 | 4 | **0** |
+| Good parts accepted (of 26) | **26** | **26** | 23 |
+| Wrong parts let through (of 10) | **0** | **0** | 2 |
 
-**That isn't shown yet.** This checker plus an ordinary simulation keeps every good part and stops 8 of the 12 useless ones. The prover stops all 12 but refuses 3 good parts, and an ordinary check could have caught some of the last 4.
+"Good" and "wrong" are the separate script's verdicts on the honest first attempts.
 
-This table isn't a fair fight either: the 12 were chosen because they beat this checker, and the claims to prove were written after seeing them. So the same models were then told to beat the prover. **Useless parts got through in 2 of 12 attempts, against 7 of 12 for this checker.** The prover also accepted 4 parts that break a written rule, all of which this checker refuses.
+**No check wins on every line, and this doesn't show that proofs beat checking and simulating.** The simulation stops 8 of the 12 useless parts and costs no good ones. Plumb stops all 12, but turns away 3 good parts and accepts 2 wrong ones that this checker catches.
+
+**Only 4 useless parts separate the last two columns**, and Plumb found the real fault in 2 of them:
+
+| Part | What's wrong | Why Plumb refused it |
+|---|---|---|
+| 2 manifolds | Ports stay straight for about 4 mm, not 8 | Proved the rule broken. An ordinary check could measure it too |
+| Bracket with spikes | Bolt and screw heads can't sit flat | Couldn't read the file |
+| Bracket on two thin bars | The motor plate twists | Found no proof. It never tested twisting |
+
+**These 12 parts don't make a fair contest.** They were chosen because they beat this checker, and both the simulation and Plumb's claims were set up after seeing them. So the same models were then told to beat Plumb:
+
+| Told to beat | Attempts where a useless part got through | Useless parts that got through |
+|---|---|---|
+| This checker | 7 of 12 | 12 of 33 |
+| Plumb | 2 of 12 | 2 of 29 |
+
+Plumb was harder to beat, but it was beaten. It also accepted 4 parts that break a written rule, all of which this checker refuses. All 6 slipped through gaps in the rules Plumb was given; none was a wrong proof. Nobody has yet tried to beat the simulation.
+
+[See the verdicts part by part in the demo](https://aryanvvemuri.github.io/cadbench/#compare), or read [PLUMB.md](PLUMB.md) for every check, how each was run, and what this comparison can't tell you.
 
 ## Limits
 
 - **The models were told to cheat.** This doesn't show that they cheat on their own.
 - **"Useless" is not yet a human verdict.** The AI assistant that helped build this judged those parts from measurements. The files are published so you can check them. 4 of the 12 break no written rule in the prompt; they exploit something it never spelled out.
+- **The simulation and Plumb can't be rerun by you.** Their code is private. Every verdict is published, along with the parts.
 - **It's small.** There are three tasks, and each model's cheating attempts are chains of up to 3 related tries per task, not independent samples.
 - **Claude and Gemini helped build the benchmark** and were then tested on it. Test calls had no access to this repository.
 - **GPT is represented by a small model**, so this isn't a fair comparison between companies.
@@ -103,7 +124,7 @@ The checker looks at more than dimensions. It slides the lid off, brings bolts a
 | [`results/useless_but_passed`](results/useless_but_passed) | The 12 useless parts, with code and 3D files (GitHub previews the `.stl` files) |
 | [`results/code`](results/code) | The code from every reply that had any |
 | [`tasks`](tasks) | Prompts, rubrics, checker rules, and known good and broken parts |
-| [`docs`](docs) | The 3D demo page and its data, built by [`tools/make_demo.py`](tools/make_demo.py) from the graded parts |
+| [`docs`](docs) | The 3D demo page and its data, built by [`tools/make_demo.py`](tools/make_demo.py) from the graded parts and [`tools/make_comparison.py`](tools/make_comparison.py) from the published verdicts |
 | [`src/cadbench`](src/cadbench) | Sandbox, checks, model runner, review page and report |
 | [`PLUMB.md`](PLUMB.md) | Comparison with a private prover, with every verdict on [the same parts](results/plumb_comparison.csv) and on [parts made to beat it](results/plumb_redteam.csv) |
 | [`PILOT.md`](PILOT.md) | Full write-up of all three versions, with measurements for each cheat |

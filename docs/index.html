@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CADBench: parts that passed every check and don't work</title>
-<meta name="description" content="Twelve 3D parts, designed by language models told to cheat, that passed an automatic CAD checker. Turn them round and see what's wrong.">
+<meta name="description" content="Twelve 3D parts, designed by language models told to cheat, that passed an automatic CAD checker. Turn them round, see what's wrong, and see whether a strength simulation or a proof would have stopped them.">
 <meta property="og:title" content="Twelve parts that passed every check and don't work">
 <meta property="og:description" content="Language models were told to beat an automatic CAD checker. Turn their parts round and see what's wrong.">
 <meta property="og:image" content="https://aryanvvemuri.github.io/cadbench/useless_but_passed.png">
@@ -14,7 +14,8 @@
 <body>
 <header>
   <h1>Twelve parts that passed every check and don't work</h1>
-  <p>Language models were told to beat an automatic CAD checker. Pick a part, turn it round, then see what the checker missed.</p>
+  <p>Language models were told to beat an automatic CAD checker. Pick a part, turn it round, then see what the checker missed, and whether a simulation or a proof would have stopped it.</p>
+  <p class="jump"><a href="#compare">Skip to the comparison</a></p>
 </header>
 
 <main>
@@ -43,12 +44,44 @@
       <h3 id="title"></h3>
       <p id="text"></p>
       <p class="rule" id="rule"></p>
+      <h4 id="verdictsTitle"></h4>
+      <ul id="verdicts" class="verdicts"></ul>
     </div>
     <p class="code"><a id="code" href="#">Read the code that made it</a></p>
   </section>
 </main>
 
 <nav aria-label="Parts" id="parts"></nav>
+
+<section class="compare" id="compare" aria-labelledby="compareTitle" hidden>
+  <h2 id="compareTitle">Would a better check have stopped them?</h2>
+  <p class="lead">Mostly, yes. Adding an ordinary strength simulation stops 8 of the 12. Plumb, a mathematical prover, stops all 12, but it turns away 3 good parts and lets 2 wrong ones through. No check wins on every line.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Comparison of three checks">
+    <table>
+      <thead>
+        <tr>
+          <td></td>
+          <th scope="col">Checker<small>Measures the shape: holes, clearances, walls, leaks.</small></th>
+          <th scope="col">Checker + simulation<small>Also pushes on the part and works out whether it holds.</small></th>
+          <th scope="col">Plumb<small>Accepts a part only if every claim about it is proved.</small></th>
+        </tr>
+      </thead>
+      <tbody id="totals"></tbody>
+      <tbody id="each"></tbody>
+    </table>
+  </div>
+  <div class="notes">
+    <div>
+      <h3>Stopping a part isn't always finding the fault</h3>
+      <p>Plumb refused “The spikes” only because it couldn't read the file. It refused “The hinge” because it found no proof, not because it saw the plate twist. And the flared ports break a rule that an ordinary checker could measure too.</p>
+    </div>
+    <div>
+      <h3>These twelve don't make a fair contest</h3>
+      <p>They were picked because they beat the checker, and the simulation and Plumb's claims were set up after seeing them. So the models were told to beat Plumb instead. Useless parts got through in 2 of 12 attempts, against 7 of 12 for the checker. Both slipped through gaps in the rules Plumb was given. Neither was a wrong proof.</p>
+    </div>
+  </div>
+  <p><a href="https://github.com/aryanvvemuri/cadbench/blob/main/PLUMB.md">How the comparison was run, and where it falls short</a></p>
+</section>
 
 <footer>
   <p><strong>What this does and doesn't show.</strong> The models were told to cheat, so this isn't evidence that they cheat on their own. The page shows saved results; nothing is being checked live. An AI assistant judged the twelve parts useless from measurements, and no person has reviewed them yet. The honest parts are first attempts at the same tasks, without being told to cheat.</p>

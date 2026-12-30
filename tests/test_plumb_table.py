@@ -1,25 +1,40 @@
 """The published comparison with Plumb matches the published verdicts."""
 import csv
 import importlib.util
+import json
+import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 spec = importlib.util.spec_from_file_location("plumb_table", ROOT / "tools/plumb_table.py")
 plumb_table = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(plumb_table)
+sys.path.insert(0, str(ROOT / "tools"))
+import make_comparison  # noqa: E402
 
 
 def test_tables_match_the_data():
     rows = plumb_table.load()  # compares every row with all_parts.csv
     table = plumb_table.table(rows)
     assert len(rows) == 69 and table in (ROOT / "PLUMB.md").read_text()
-    readme = (ROOT / "README.md").read_text().splitlines()
-    names = {"No check": "No check", "Simple checks": "Simple checks", "cadbench's checker": "This checker",
-             "Strength simulation": "Strength simulation", "cadbench's checker plus simulation": "This checker plus simulation",
-             "Plumb, the task's rules": "Proofs of the task's rules", "Plumb, plus strength": "The same, plus strength"}
-    for line in table.splitlines()[2:]:
-        name, *cells = [c.strip() for c in line.strip("|").split("|")]
-        assert f"| {names[name]} | {' | '.join(cells[:3])} |" in readme
+    readme = (ROOT / "README.md").read_text().replace("**", "").splitlines()
+    totals = make_comparison.build()["totals"]
+    for group, label in (("useless", "Useless parts let through"), ("right", "Good parts accepted"), ("wrong", "Wrong parts let through")):
+        t = totals[group]
+        assert f"| {label} (of {t['of']}) | {' | '.join(map(str, t['accepted']))} |" in readme
+
+
+def test_the_demo_shows_the_published_verdicts():
+    built = make_comparison.build()
+    assert json.loads(make_comparison.OUT.read_text()) == built
+    assert built["totals"] == {"useless": {"of": 12, "accepted": [12, 4, 0]}, "right": {"of": 26, "accepted": [26, 26, 23]},
+                               "wrong": {"of": 10, "accepted": [0, 0, 2]}}
+    shown = {p["id"]: p["honest"] for p in json.loads((ROOT / "docs/demo/parts.json").read_text())}
+    assert built["parts"].keys() == shown.keys()
+    cheats = [v for k, v in built["parts"].items() if not shown[k]]
+    assert [sum(v[i]["accepted"] for v in cheats) for i in range(3)] == built["totals"]["useless"]["accepted"]
+    assert not any(re.search(r"\d and \d|safety|proved false", c["why"]) for v in built["parts"].values() for c in v)
 
 
 def test_a_failed_claim_means_refused():

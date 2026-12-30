@@ -9,6 +9,7 @@ from pathlib import Path
 
 RESULTS = Path(__file__).parents[1] / "results"
 CHECKS = {"nothing": "No check", "simple_checks": "Simple checks", "full_checker": "cadbench's checker",
+          "simulation": "Strength simulation", "checker_and_simulation": "cadbench's checker plus simulation",
           "plumb_task_rules": "Plumb, the task's rules", "plumb_with_strength": "Plumb, plus strength"}
 
 
@@ -24,7 +25,8 @@ def load() -> list[dict]:
         r["right"], r["useless"] = p["truth_script_ok"] == "true", p["judged_useless"] == "yes"
         r["nothing"] = True
         for c in list(CHECKS)[1:]:
-            r[c] = r[c] == "true"
+            r[c] = r.get(c) == "true"
+        r["checker_and_simulation"] = r["full_checker"] and r["simulation"]
     return rows
 
 

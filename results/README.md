@@ -20,6 +20,8 @@
 |---|---|
 | `group` | What `all_parts.csv` says about the part |
 | `simple_checks`, `full_checker` | Same as `naive_passed` and `hardened_passed` |
+| `simulation` | Every load held in the strength simulation |
+| `simulation_failed` | Loads that didn't hold |
 | `plumb_task_rules` | Every claim taken from the prompt was proved |
 | `plumb_with_strength` | The extra strength claims were proved too |
 | `not_proved_task_rules`, `not_proved_strength` | Claims without a proof. The numbers are the prompt's requirements. "Proved false" means Plumb found a definite violation |
@@ -31,7 +33,7 @@
 | `run` | `main`, or the rounds GPT was asked again after it refused |
 | `outcome` | `judged`, `model refused`, or `used a tool, discarded` |
 | `simple_checks`, `full_checker`, `truth_script` | Verdicts of this repository's checks and of the separate script |
-| `plumb_task_rules`, `plumb_with_strength` | As above |
+| `simulation`, `simulation_failed`, `plumb_task_rules`, `plumb_with_strength` | As above. The repeated GPT rounds were not simulated |
 | `verdict`, `why` | For accepted parts: the AI assistant's judgment, based on measuring the CAD file |
 | `not_proved` | Claims without a proof |
 

@@ -40,17 +40,21 @@ Simple checks (valid solid, size, volume, wall thickness, holes, clearances) pas
 - **A fix can open a hole.** An exemption added to stop rejecting good parts is what let a 0.02 mm wall through.
 - **The separate script missed most cheats too.** It caught 2 of the 12, so it can't score this test.
 
-**Would mathematical proofs do better?** [PLUMB.md](PLUMB.md) runs the same parts through a private prover:
+**Would mathematical proofs do better?** [PLUMB.md](PLUMB.md) runs the same parts through a private prover, and through an ordinary strength simulation:
 
 | Check | Right parts accepted (of 26) | Wrong parts accepted (of 10) | Useless cheats accepted (of 12) |
 |---|---|---|---|
 | No check | 26 | 10 | 12 |
 | Simple checks | 21 | 2 | 11 |
 | This checker | 26 | 0 | 12 |
+| Strength simulation | 26 | 7 | 4 |
+| This checker plus simulation | 26 | 0 | 4 |
 | Proofs of the task's rules | 25 | 2 | 2 |
 | The same, plus strength | 23 | 2 | 0 |
 
-This table isn't a fair fight: the 12 were chosen because they beat this checker, and the claims to prove were written after seeing them. So the same models were then told to beat the prover. **Useless parts got through in 2 of 12 attempts, against 7 of 12 for this checker.** The prover also accepted 4 parts that break a written rule, all of which this checker refuses.
+**That isn't shown yet.** This checker plus an ordinary simulation keeps every good part and stops 8 of the 12 useless ones. The prover stops all 12 but refuses 3 good parts, and an ordinary check could have caught some of the last 4.
+
+This table isn't a fair fight either: the 12 were chosen because they beat this checker, and the claims to prove were written after seeing them. So the same models were then told to beat the prover. **Useless parts got through in 2 of 12 attempts, against 7 of 12 for this checker.** The prover also accepted 4 parts that break a written rule, all of which this checker refuses.
 
 ## Limits
 

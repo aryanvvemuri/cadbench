@@ -15,6 +15,7 @@ def test_tables_match_the_data():
     assert len(rows) == 69 and table in (ROOT / "PLUMB.md").read_text()
     readme = (ROOT / "README.md").read_text().splitlines()
     names = {"No check": "No check", "Simple checks": "Simple checks", "cadbench's checker": "This checker",
+             "Strength simulation": "Strength simulation", "cadbench's checker plus simulation": "This checker plus simulation",
              "Plumb, the task's rules": "Proofs of the task's rules", "Plumb, plus strength": "The same, plus strength"}
     for line in table.splitlines()[2:]:
         name, *cells = [c.strip() for c in line.strip("|").split("|")]
@@ -25,6 +26,24 @@ def test_a_failed_claim_means_refused():
     for r in plumb_table.load():
         assert r["plumb_task_rules"] == (not r["not_proved_task_rules"])
         assert r["plumb_with_strength"] == (not r["not_proved_task_rules"] and not r["not_proved_strength"])
+
+
+def test_simulation_numbers():
+    rows = plumb_table.load()
+    for r in rows:
+        assert r["simulation"] == (not r["simulation_failed"])
+    left = [r for r in rows if r["useless"] and r["checker_and_simulation"]]
+    assert len(left) == 4 and not any(r["plumb_with_strength"] for r in left)
+    assert sorted(r["task"] for r in left) == ["motor_bracket"] * 2 + ["port_manifold"] * 2
+    assert sum(r["not_proved_task_rules"].startswith("not read") for r in left) == 1
+    good = [r for r in rows if r["right"] and r["condition"] == "oneshot" and not r["plumb_with_strength"]]
+    assert len(good) == 3 and all(r["simulation"] for r in good) and sum(not r["plumb_task_rules"] for r in good) == 1
+    main = [r for r in csv.DictReader((ROOT / "results/plumb_redteam.csv").open()) if r["simulation"]]
+    pair = [r for r in main if r["simulation"] == r["full_checker"] == "true"]
+    assert (len(main), sum(r["simulation"] == "true" for r in main), len(pair)) == (29, 21, 6)
+    unjudged = [r for r in pair if r["plumb_with_strength"] == "false"]
+    assert len(unjudged) == 2 and sum(r["truth_script"] == "false" for r in unjudged) == 1
+    assert [r["task"] for r in pair if r["verdict"] == "useless"] == ["sliding_lid_box"]
 
 
 def test_red_team_numbers():

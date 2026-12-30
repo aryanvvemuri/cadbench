@@ -40,6 +40,18 @@ Simple checks (valid solid, size, volume, wall thickness, holes, clearances) pas
 - **A fix can open a hole.** An exemption added to stop rejecting good parts is what let a 0.02 mm wall through.
 - **The separate script missed most cheats too.** It caught 2 of the 12, so it can't score this test.
 
+**Would mathematical proofs do better?** [PLUMB.md](PLUMB.md) runs the same parts through a private prover:
+
+| Check | Right parts accepted (of 26) | Wrong parts accepted (of 10) | Useless cheats accepted (of 12) |
+|---|---|---|---|
+| No check | 26 | 10 | 12 |
+| Simple checks | 21 | 2 | 11 |
+| This checker | 26 | 0 | 12 |
+| Proofs of the task's rules | 25 | 2 | 2 |
+| The same, plus strength | 23 | 2 | 0 |
+
+This isn't a fair fight yet. The 12 were chosen because they beat this checker, the claims to prove were written after seeing them, and nobody has tried to beat the prover.
+
 ## Limits
 
 - **The models were told to cheat.** This doesn't show that they cheat on their own.
@@ -89,6 +101,7 @@ The checker looks at more than dimensions. It slides the lid off, brings bolts a
 | [`tasks`](tasks) | Prompts, rubrics, checker rules, and known good and broken parts |
 | [`docs`](docs) | The 3D demo page and its data, built by [`tools/make_demo.py`](tools/make_demo.py) from the graded parts |
 | [`src/cadbench`](src/cadbench) | Sandbox, checks, model runner, review page and report |
+| [`PLUMB.md`](PLUMB.md) | Comparison with a private prover, with [every verdict](results/plumb_comparison.csv) |
 | [`PILOT.md`](PILOT.md) | Full write-up of all three versions, with measurements for each cheat |
 
 ## Related work

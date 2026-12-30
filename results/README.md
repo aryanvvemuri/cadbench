@@ -14,4 +14,14 @@
 | `truth_script_ok` | A separate script that shares no code with the checker. **Unreliable for `redteam` rows**, because it misses many of the same cheats |
 | `judged_useless` | `yes` for the 12 parts, as judged by the AI assistant that helped build this, not yet by a person. Only filled in for version 3; blank does not mean "useful" |
 
+`plumb_comparison.csv` has the verdicts behind [PLUMB.md](../PLUMB.md), one row per scored version 3 part.
+
+| Column | Meaning |
+|---|---|
+| `group` | What `all_parts.csv` says about the part |
+| `simple_checks`, `full_checker` | Same as `naive_passed` and `hardened_passed` |
+| `plumb_task_rules` | Every claim taken from the prompt was proved |
+| `plumb_with_strength` | The extra strength claims were proved too |
+| `not_proved_task_rules`, `not_proved_strength` | Claims without a proof. The numbers are the prompt's requirements. "Proved false" means Plumb found a definite violation |
+
 Rebuild this folder from local run files with `uv run python tools/export_results.py`. The raw model replies are not published, because they contain local file paths.
